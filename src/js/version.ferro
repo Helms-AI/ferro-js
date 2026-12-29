@@ -1,0 +1,5 @@
+// Ferro JS — Pluggable JavaScript Engine Contract & Sandbox Runtime (100% Pure Ferro Core).
+namespace jsrt;
+
+pub fn ferro_js_version() -> str { "0.1.0" }
+pub fn ferro_js_contract_id() -> str { "@ferro/js-runtime@1" }
