@@ -1,0 +1,210 @@
+// Ferro JS — Pluggable Multi-Engine Side-by-Side Comparison Demo.
+// Swap engines at compile time via `--plugger plugger.expr_vm.lock | plugger.jsc_macos.lock | plugger.custom.lock`
+// with ZERO edits to this file!
+namespace jsrt;
+
+pub struct EngineBenchRow {
+    pub engine_id: str,
+    pub engine_version: str,
+    pub tck_passed: u64,
+    pub tck_failed: u64,
+    pub formula_val: str,
+    pub reducer_val: str,
+    pub sandbox_blocked_code: str,
+    pub eval_ns: u64,
+    pub supports_jit: bool,
+    pub supports_heap_limit: bool,
+    pub zero_binary_overhead: bool,
+}
+
+pub fn run_demo_suite_on<E: JsEngineProvider>(mut engine: E) -> EngineBenchRow {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let tck: JsTckReport = run_js_runtime_tck(mut engine)
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+
+    // 1. DataGrid formula with discount: qty * price * (100 - discount) / 100 -> 162
+    let row_json: str = "{\"qty\":12,\"price\":15,\"discount\":10}"
+    let t0: u64 = std.perf.now_ns()
+    let f_out: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, "demo-formula", "qty * price * (100 - discount) / 100", row_json)
+    let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+
+    // 2. Interactive GenUI / MVU reducer: increment counter
+    let r_out: JsEvalOutcome = guarded_js_call_reducer(mut rt, mut engine, "demo-reducer", "counter", "{\"count\":1}", "{\"type\":\"increment\"}")
+
+    // 3. Adversarial sandbox probe: require('fs') MUST be blocked into JsDeadLetterSink
+    let s_out: JsEvalOutcome = guarded_js_eval(mut rt, mut engine, JsEvalRequest {
+        corr_id: "demo-attack",
+        module_id: "untrusted",
+        source: "require('fs').readFileSync('/etc/passwd')",
+        input_json: "{}",
+    })
+
+    guarded_js_dispose(mut rt, mut engine)
+    EngineBenchRow {
+        engine_id: caps.engine_id,
+        engine_version: caps.engine_version,
+        tck_passed: tck.passed,
+        tck_failed: tck.failed,
+        formula_val: f_out.value_or(""),
+        reducer_val: r_out.value_or(""),
+        sandbox_blocked_code: s_out.err_code(),
+        eval_ns: dt_ns,
+        supports_jit: caps.supports_jit,
+        supports_heap_limit: caps.supports_heap_limit,
+        zero_binary_overhead: caps.zero_binary_overhead,
+    }
+}
+
+priv fn row_to_json(r: EngineBenchRow) -> str {
+    let jit_s: str = if r.supports_jit { "true" } else { "false" }
+    let heap_s: str = if r.supports_heap_limit { "true" } else { "false" }
+    let zero_s: str = if r.zero_binary_overhead { "true" } else { "false" }
+    let eval_us: u64 = r.eval_ns / 1000u64
+    let out: str = "{\"engine_id\":\""
+    out.push(json_escape_text(r.engine_id))
+    out.push("\",\"engine_version\":\"")
+    out.push(json_escape_text(r.engine_version))
+    out.push("\",\"tck_passed\":")
+    out.push_u64(r.tck_passed)
+    out.push(",\"tck_failed\":")
+    out.push_u64(r.tck_failed)
+    out.push(",\"formula_val\":\"")
+    out.push(json_escape_text(r.formula_val))
+    out.push("\",\"reducer_val\":\"")
+    out.push(json_escape_text(r.reducer_val))
+    out.push("\",\"sandbox_blocked_code\":\"")
+    out.push(json_escape_text(r.sandbox_blocked_code))
+    out.push("\",\"eval_ns\":")
+    out.push_u64(r.eval_ns)
+    out.push(",\"eval_us\":")
+    out.push_u64(eval_us)
+    out.push(",\"supports_jit\":")
+    out.push(jit_s)
+    out.push(",\"supports_heap_limit\":")
+    out.push(heap_s)
+    out.push(",\"zero_binary_overhead\":")
+    out.push(zero_s)
+    out.push("}")
+    out
+}
+
+priv fn has_flag(flag: str) -> bool {
+    let n: u64 = std.sys.Env.argc()
+    let i: u64 = 1u64
+    while i < n {
+        if std.sys.Env.raw_arg(i) == flag { return true }
+        i = i + 1u64
+    }
+    false
+}
+
+priv fn flag_value(flag: str, fallback: str) -> str {
+    let n: u64 = std.sys.Env.argc()
+    let i: u64 = 1u64
+    while i < n {
+        if std.sys.Env.raw_arg(i) == flag && i + 1u64 < n {
+            return std.sys.Env.raw_arg(i + 1u64)
+        }
+        i = i + 1u64
+    }
+    fallback
+}
+
+priv fn render_html_report(rows: Vec<EngineBenchRow>) -> str {
+    let html: str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Ferro JS Multi-Engine Comparison</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:32px}h1{font-size:20px;margin:0 0 12px}p{color:#94a3b8;margin:0 0 20px;font-size:14px}table{border-collapse:collapse;width:100%;background:#1e293b;border-radius:8px;overflow:hidden}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #334155;font-size:13px}th{background:#0f172a;color:#94a3b8;font-weight:600}code{font-family:ui-monospace,monospace;color:#38bdf8}.ok{color:#4ade80;font-weight:600}</style></head><body><h1>Ferro JS (@ferro/js-runtime@1) — Pluggable Engine Matrix</h1><p>Formula: <code>qty * price * (100 - discount) / 100</code> (expected <code>162</code>) &middot; Reducer: <code>increment</code> (expected <code>{\"count\":2}</code>) &middot; Attack: <code>require('fs')</code></p><table><thead><tr><th>Engine ID</th><th>TCK</th><th>Formula</th><th>Reducer</th><th>Sandbox</th><th>Eval (ns)</th><th>JIT</th><th>Heap Limit</th><th>Binary Overhead</th></tr></thead><tbody>"
+    let i: u64 = 0u64
+    while i < rows.len() {
+        let r: EngineBenchRow = rows[i]
+        let jit_s: str = if r.supports_jit { "Yes" } else { "No" }
+        let heap_s: str = if r.supports_heap_limit { "Yes" } else { "No" }
+        let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "External" }
+        html.push("<tr><td><code>")
+        html.push(r.engine_id)
+        html.push("</code></td><td class=\"ok\">")
+        html.push_u64(r.tck_passed)
+        html.push("/6</td><td><code>")
+        html.push(r.formula_val)
+        html.push("</code></td><td><code>")
+        html.push(r.reducer_val)
+        html.push("</code></td><td><code>")
+        html.push(r.sandbox_blocked_code)
+        html.push("</code></td><td>")
+        html.push_u64(r.eval_ns)
+        html.push("</td><td>")
+        html.push(jit_s)
+        html.push("</td><td>")
+        html.push(heap_s)
+        html.push("</td><td>")
+        html.push(ov_s)
+        html.push("</td></tr>")
+        i = i + 1u64
+    }
+    html.push("</tbody></table></body></html>\n")
+    html
+}
+
+pub fn main() -> u8 {
+    let compare: bool = has_flag("--compare-engines")
+    let want_json: bool = has_flag("--json")
+    let mode: str = flag_value("--mode", "")
+
+    let active: EngineBenchRow = active_engine_benchmark()
+    let rows: Vec<EngineBenchRow> = Vec.new()
+    rows.push(active)
+
+    if compare || mode == "html" {
+        if active.engine_id != "ferro-expr-vm" {
+            let vm: FerroExprVm = ferro_expr_vm_new()
+            rows.push(run_demo_suite_on(mut vm))
+        }
+        if active.engine_id != "webview-jit-bridge" {
+            let wv: WebViewJitProvider = webview_jit_provider_new("wkwebview-macos")
+            rows.push(run_demo_suite_on(mut wv))
+        }
+        if active.engine_id != "custom-mock" {
+            let mk: MockCustomEngineProvider = mock_custom_engine_new()
+            rows.push(run_demo_suite_on(mut mk))
+        }
+    }
+
+    if mode == "html" {
+        std.sys.Stdio.write_out(render_html_report(rows))
+        return 0u8
+    }
+
+    if want_json {
+        let all_ok: bool = true
+        let out: str = "{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"active_engine\":\""
+        out.push(json_escape_text(active.engine_id))
+        out.push("\",\"engines\":[")
+        let i: u64 = 0u64
+        while i < rows.len() {
+            let r: EngineBenchRow = rows[i]
+            if r.tck_passed != 6u64 || r.tck_failed != 0u64 || r.formula_val != "162" || r.reducer_val != "{\"count\":2}" || r.sandbox_blocked_code != "E_JS_DENIED_API" {
+                all_ok = false
+            }
+            if i > 0u64 { out.push(",") }
+            out.push(row_to_json(r))
+            i = i + 1u64
+        }
+        let ok_s: str = if all_ok { "true" } else { "false" }
+        out.push("],\"ok\":")
+        out.push(ok_s)
+        out.push("}\n")
+        std.sys.Stdio.write_out(out)
+        return if all_ok { 0u8 } else { 1u8 }
+    }
+
+    std.sys.Stdio.write_out("| Engine ID | TCK | Formula (162) | Reducer | Sandbox Blocked | Eval (ns) | JIT | Heap Limit | Overhead |\n")
+    std.sys.Stdio.write_out("| :--- | :---: | :---: | :---: | :--- | ---: | :---: | :---: | :---: |\n")
+    let i: u64 = 0u64
+    while i < rows.len() {
+        let r: EngineBenchRow = rows[i]
+        let jit_s: str = if r.supports_jit { "Yes" } else { "No" }
+        let heap_s: str = if r.supports_heap_limit { "Yes" } else { "No" }
+        let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "Ext" }
+        std.sys.Stdio.write_out("| ${r.engine_id} | ${r.tck_passed}/6 | ${r.formula_val} | ${r.reducer_val} | ${r.sandbox_blocked_code} | ${r.eval_ns} | ${jit_s} | ${heap_s} | ${ov_s} |\n")
+        i = i + 1u64
+    }
+    0u8
+}

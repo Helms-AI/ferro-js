@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "custom-mock",
+  "targets": {
+    "macos-arm64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "bindings/bind_custom.ferro"
+      ],
+      "link_flags": []
+    },
+    "linux-x86_64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "bindings/bind_custom.ferro"
+      ],
+      "link_flags": []
+    },
+    "windows-x86_64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "bindings/bind_custom.ferro"
+      ],
+      "link_flags": []
+    }
+  }
+}

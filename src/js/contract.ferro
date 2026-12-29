@@ -1,0 +1,90 @@
+// Ferro JS — Zero-Vtable Pluggable JavaScript Engine Contract (@ferro/js-runtime@1).
+namespace jsrt;
+
+pub struct JsEngineCapabilities {
+    pub engine_id: str,
+    pub engine_version: str,
+    pub supports_jit: bool,
+    pub supports_esm: bool,
+    pub supports_heap_limit: bool,
+    pub supports_timeout: bool,
+    pub supports_bytecode_cache: bool,
+    pub zero_binary_overhead: bool,
+}
+
+pub struct JsSandboxPolicy {
+    pub max_heap_bytes: u64,
+    pub max_exec_ms: u32,
+    pub max_script_bytes: u64,
+    pub allow_eval: bool,
+    pub allow_host_bridge: bool,
+}
+
+pub fn js_sandbox_policy_strict() -> JsSandboxPolicy {
+    JsSandboxPolicy {
+        max_heap_bytes: 8388608u64,
+        max_exec_ms: 5u32,
+        max_script_bytes: 65536u64,
+        allow_eval: false,
+        allow_host_bridge: false,
+    }
+}
+
+pub struct JsEvalRequest {
+    pub corr_id: str,
+    pub module_id: str,
+    pub source: str,
+    pub input_json: str,
+}
+
+pub enum JsEvalOutcome {
+    Ok { value_json: str, elapsed_us: u64, heap_used_bytes: u64 },
+    Err { code: str, message: str, line: u32, col: u32 },
+}
+
+impl JsEvalOutcome {
+    pub fn is_ok(self) -> bool {
+        match self {
+            .Ok { value_json: _, elapsed_us: _, heap_used_bytes: _ } => true,
+            .Err { code: _, message: _, line: _, col: _ } => false,
+        }
+    }
+
+    pub fn value_or(self, fallback: str) -> str {
+        match self {
+            .Ok { value_json, elapsed_us: _, heap_used_bytes: _ } => value_json,
+            .Err { code: _, message: _, line: _, col: _ } => fallback,
+        }
+    }
+
+    pub fn err_code(self) -> str {
+        match self {
+            .Ok { value_json: _, elapsed_us: _, heap_used_bytes: _ } => "",
+            .Err { code, message: _, line: _, col: _ } => code,
+        }
+    }
+
+    pub fn err_message(self) -> str {
+        match self {
+            .Ok { value_json: _, elapsed_us: _, heap_used_bytes: _ } => "",
+            .Err { code: _, message, line: _, col: _ } => message,
+        }
+    }
+
+    pub fn elapsed_us(self) -> u64 {
+        match self {
+            .Ok { value_json: _, elapsed_us, heap_used_bytes: _ } => elapsed_us,
+            .Err { code: _, message: _, line: _, col: _ } => 0u64,
+        }
+    }
+}
+
+pub trait JsEngineProvider {
+    fn capabilities(self) -> JsEngineCapabilities
+    fn init_isolate(mut self, policy: JsSandboxPolicy) -> Result<bool, str>
+    fn eval_sandboxed(mut self, req: JsEvalRequest) -> JsEvalOutcome
+    fn call_reducer(mut self, fn_name: str, state_json: str, action_json: str) -> JsEvalOutcome
+    fn eval_formula(mut self, expr: str, row_json: str) -> JsEvalOutcome
+    fn reset_isolate(mut self) -> Result<bool, str>
+    fn dispose(mut self)
+}
