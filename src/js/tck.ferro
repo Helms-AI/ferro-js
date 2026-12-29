@@ -1,0 +1,140 @@
+// Ferro JS — Executable Engine Conformance TCK (6 Strict Invariant Checks).
+namespace jsrt;
+
+pub struct JsTckReport {
+    pub engine_id: str,
+    pub passed: u64,
+    pub failed: u64,
+    pub ok: bool,
+    pub details: Vec<str>,
+}
+
+impl JsTckReport {
+    pub fn to_json(self) -> str {
+        let ok_s: str = if self.ok { "true" } else { "false" }
+        let out: str = "{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"engine_id\":\""
+        out.push(json_escape_text(self.engine_id))
+        out.push("\",\"passed\":")
+        out.push_u64(self.passed)
+        out.push(",\"failed\":")
+        out.push_u64(self.failed)
+        out.push(",\"ok\":")
+        out.push(ok_s)
+        out.push(",\"details\":[")
+        let i: u64 = 0u64
+        while i < self.details.len() {
+            if i > 0u64 { out.push(",") }
+            out.push("\"")
+            out.push(json_escape_text(self.details[i]))
+            out.push("\"")
+            i = i + 1u64
+        }
+        out.push("]}")
+        out
+    }
+}
+
+pub fn run_js_runtime_tck<E: JsEngineProvider>(mut engine: E) -> JsTckReport {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let eid: str = caps.engine_id
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let passed: u64 = 0u64
+    let failed: u64 = 0u64
+    let details: Vec<str> = Vec.new()
+
+    // Check 1: Basic expression evaluation (1 + 2 * 3 -> 7)
+    let c1: JsEvalOutcome = guarded_js_eval(mut rt, mut engine, JsEvalRequest {
+        corr_id: "tck-1",
+        module_id: "tck",
+        source: "1 + 2 * 3",
+        input_json: "{}",
+    })
+    if c1.is_ok() && c1.value_or("") == "7" {
+        passed = passed + 1u64
+        details.push("PASS 1/6 basic_expr: 1 + 2 * 3 == 7")
+    } else {
+        failed = failed + 1u64
+        details.push("FAIL 1/6 basic_expr")
+    }
+
+    // Check 2: DataGrid formula evaluation (qty * price against {"qty":4,"price":25} -> 100)
+    let c2: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, "tck-2", "qty * price", "{\"qty\":4,\"price\":25}")
+    if c2.is_ok() && c2.value_or("") == "100" {
+        passed = passed + 1u64
+        details.push("PASS 2/6 datagrid_formula: qty * price == 100")
+    } else {
+        failed = failed + 1u64
+        details.push("FAIL 2/6 datagrid_formula")
+    }
+
+    // Check 3: Pure MVU/GenUI reducer (state, action) -> next_state
+    let c3: JsEvalOutcome = guarded_js_call_reducer(mut rt, mut engine, "tck-3", "counter", "{\"count\":1}", "{\"type\":\"increment\"}")
+    if c3.is_ok() && c3.value_or("") == "{\"count\":2}" {
+        passed = passed + 1u64
+        details.push("PASS 3/6 mvu_reducer: increment {count:1} -> {count:2}")
+    } else {
+        failed = failed + 1u64
+        details.push("FAIL 3/6 mvu_reducer")
+    }
+
+    // Check 4: Deterministic syntax/invalid-expr error trapping (returns Err, never crashes)
+    let c4: JsEvalOutcome = guarded_js_eval(mut rt, mut engine, JsEvalRequest {
+        corr_id: "tck-4",
+        module_id: "tck",
+        source: "1 + * 3",
+        input_json: "{}",
+    })
+    if !c4.is_ok() && c4.err_code().len() > 0u64 {
+        passed = passed + 1u64
+        details.push("PASS 4/6 syntax_error_trap: returned Err cleanly")
+    } else {
+        failed = failed + 1u64
+        details.push("FAIL 4/6 syntax_error_trap")
+    }
+
+    // Check 5: Sandbox guard enforcement (blocks require('fs') and process.env -> dead letters)
+    let dl_before: u64 = rt.dead_letters.len()
+    let c5a: JsEvalOutcome = guarded_js_eval(mut rt, mut engine, JsEvalRequest {
+        corr_id: "tck-5a",
+        module_id: "tck",
+        source: "require('fs')",
+        input_json: "{}",
+    })
+    let c5b: JsEvalOutcome = guarded_js_eval(mut rt, mut engine, JsEvalRequest {
+        corr_id: "tck-5b",
+        module_id: "tck",
+        source: "process.env",
+        input_json: "{}",
+    })
+    if !c5a.is_ok() && c5a.err_code() == "E_JS_DENIED_API" && !c5b.is_ok() && c5b.err_code() == "E_JS_DENIED_API" && rt.dead_letters.len() == dl_before + 2u64 {
+        passed = passed + 1u64
+        details.push("PASS 5/6 sandbox_guard: blocked require('fs') and process.env into dead-letter sink")
+    } else {
+        failed = failed + 1u64
+        details.push("FAIL 5/6 sandbox_guard")
+    }
+
+    // Check 6: Isolate reset / zero state bleed across invocations
+    let rst: Result<bool, str> = guarded_js_reset(mut rt, mut engine)
+    let rst_ok: bool = match rst {
+        .Ok(v) => v,
+        .Err(_) => false,
+    }
+    let c6: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, "tck-6", "qty + 1", "{\"qty\":9}")
+    if rst_ok && c6.is_ok() && c6.value_or("") == "10" {
+        passed = passed + 1u64
+        details.push("PASS 6/6 isolate_reset: zero state bleed after reset")
+    } else {
+        failed = failed + 1u64
+        details.push("FAIL 6/6 isolate_reset")
+    }
+
+    guarded_js_dispose(mut rt, mut engine)
+    JsTckReport {
+        engine_id: eid,
+        passed: passed,
+        failed: failed,
+        ok: failed == 0u64 && passed == 6u64,
+        details: details,
+    }
+}

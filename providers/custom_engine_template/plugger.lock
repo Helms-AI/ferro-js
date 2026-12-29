@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "custom-native-js",
+  "targets": {
+    "macos-arm64": {
+      "sources": ["provider_skeleton.ferro"],
+      "sha256": ["6c554f4a75886357a8df6a62a5a2b28f5270afb67c9a34a7940e7720af3f8cb4"],
+      "link_flags": []
+    },
+    "linux-x86_64": {
+      "sources": ["provider_skeleton.ferro"],
+      "sha256": ["6c554f4a75886357a8df6a62a5a2b28f5270afb67c9a34a7940e7720af3f8cb4"],
+      "link_flags": []
+    },
+    "windows-x86_64": {
+      "sources": ["provider_skeleton.ferro"],
+      "sha256": ["6c554f4a75886357a8df6a62a5a2b28f5270afb67c9a34a7940e7720af3f8cb4"],
+      "link_flags": []
+    }
+  }
+}

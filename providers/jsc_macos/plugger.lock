@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "jsc-macos-jit",
+  "targets": {
+    "macos-arm64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["6aab7316bdb504d3504d51f6fb4ff691093c2675571a14e69c3e338409daaf53"],
+      "link_flags": ["-framework", "JavaScriptCore"]
+    }
+  }
+}
