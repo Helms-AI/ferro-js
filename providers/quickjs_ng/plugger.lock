@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "quickjs-ng",
+  "targets": {
+    "macos-arm64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["0dc4d93c915bd6f48121dbdd1c1c3caa29763eaf2c5702c9d5aa92e390b1d43d"],
+      "link_flags": ["-L/tmp", "-lferro_quickjs_shim", "-lqjs"]
+    },
+    "linux-x86_64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["0dc4d93c915bd6f48121dbdd1c1c3caa29763eaf2c5702c9d5aa92e390b1d43d"],
+      "link_flags": ["-L/tmp", "-lferro_quickjs_shim", "-lqjs"]
+    },
+    "windows-x86_64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["0dc4d93c915bd6f48121dbdd1c1c3caa29763eaf2c5702c9d5aa92e390b1d43d"],
+      "link_flags": ["-L/tmp", "-lferro_quickjs_shim", "-lqjs"]
+    }
+  }
+}
