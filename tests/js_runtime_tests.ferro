@@ -234,3 +234,16 @@ test "js_06_ferro_expr_vm_latency_benchmark_under_10us" {
     assert med_ns <= ceiling_ns
     guarded_js_dispose(mut rt, mut vm)
 }
+
+test "js_07_datagrid_1000_row_formula_batch_under_2ms" {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let bench: JsBatchBenchResult = run_datagrid_formula_batch(mut vm, 1000u64)
+    assert bench.engine_id == "ferro-expr-vm"
+    assert bench.rows == 1000u64
+    assert bench.all_ok
+    assert bench.last_value == "162"
+    std.sys.Stdio.write_out("  [perf] js_07 ferro_expr_vm 1000-row formula batch: ${bench.total_us} us (${bench.total_ns} ns)\n")
+    let ci_env: str = std.sys.Env.var("CI")
+    let ceiling_ns: u64 = if ci_env.len() > 0u64 { 10000000u64 } else { 2000000u64 }
+    assert bench.total_ns < ceiling_ns
+}

@@ -138,3 +138,50 @@ pub fn run_js_runtime_tck<E: JsEngineProvider>(mut engine: E) -> JsTckReport {
         details: details,
     }
 }
+
+pub struct JsBatchBenchResult {
+    pub engine_id: str,
+    pub rows: u64,
+    pub total_ns: u64,
+    pub total_us: u64,
+    pub ns_per_row: u64,
+    pub all_ok: bool,
+    pub last_value: str,
+}
+
+pub fn run_datagrid_formula_batch<E: JsEngineProvider>(mut engine: E, rows: u64) -> JsBatchBenchResult {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let expr: str = "qty * price * (100 - discount) / 100"
+    let row_json: str = "{\"qty\":12,\"price\":15,\"discount\":10}"
+
+    // Short warmup
+    let _ = guarded_js_eval_formula(mut rt, mut engine, "batch-warm", expr, row_json)
+
+    let all_ok: bool = true
+    let last_val: str = ""
+    let t0: u64 = std.perf.now_ns()
+    let i: u64 = 0u64
+    while i < rows {
+        let out: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, "batch-row", expr, row_json)
+        if !out.is_ok() {
+            all_ok = false
+        } else {
+            last_val = out.value_or("")
+            if last_val != "162" { all_ok = false }
+        }
+        i = i + 1u64
+    }
+    let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+    let per_row: u64 = if rows > 0u64 { dt_ns / rows } else { 0u64 }
+    guarded_js_dispose(mut rt, mut engine)
+    JsBatchBenchResult {
+        engine_id: caps.engine_id,
+        rows: rows,
+        total_ns: dt_ns,
+        total_us: dt_ns / 1000u64,
+        ns_per_row: per_row,
+        all_ok: all_ok,
+        last_value: last_val,
+    }
+}
