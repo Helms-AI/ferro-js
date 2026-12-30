@@ -1,0 +1,183 @@
+// Ferro JS — Bounded Time-Travel Reactive State Store (Zero-Vtable, Multi-Engine).
+namespace jsrt;
+
+pub struct JsStoreEntry {
+    pub rev: u64,
+    pub action: str,
+    pub state_value: str,
+    pub elapsed_ns: u64,
+}
+
+pub struct JsStateStore {
+    pub history: Vec<JsStoreEntry>,
+    pub cursor: u64,
+    pub max_history: u64,
+    pub next_rev: u64,
+}
+
+pub fn js_state_store_new(initial: str, max_history: u64) -> JsStateStore {
+    let cap: u64 = if max_history < 2u64 { 2u64 } else { max_history }
+    let hist: Vec<JsStoreEntry> = Vec.with_capacity<JsStoreEntry>(cap + 1u64)
+    hist.push(JsStoreEntry {
+        rev: 0u64,
+        action: "__init__",
+        state_value: initial,
+        elapsed_ns: 0u64,
+    })
+    JsStateStore {
+        history: hist,
+        cursor: 0u64,
+        max_history: cap,
+        next_rev: 1u64,
+    }
+}
+
+impl JsStateStore {
+    pub fn current(self) -> str {
+        self.history[self.cursor].state_value
+    }
+
+    pub fn current_rev(self) -> u64 {
+        self.history[self.cursor].rev
+    }
+
+    pub fn history_len(self) -> u64 {
+        self.history.len()
+    }
+
+    pub fn can_undo(self) -> bool {
+        self.cursor > 0u64
+    }
+
+    pub fn can_redo(self) -> bool {
+        self.cursor + 1u64 < self.history.len()
+    }
+
+    pub fn undo(mut self) -> bool {
+        if self.cursor == 0u64 { return false }
+        self.cursor = self.cursor - 1u64
+        true
+    }
+
+    pub fn redo(mut self) -> bool {
+        if self.cursor + 1u64 >= self.history.len() { return false }
+        self.cursor = self.cursor + 1u64
+        true
+    }
+
+    pub fn commit_state(mut self, action: str, next_state: str, elapsed_ns: u64) {
+        let entry: JsStoreEntry = JsStoreEntry {
+            rev: self.next_rev,
+            action: action,
+            state_value: next_state,
+            elapsed_ns: elapsed_ns,
+        }
+        self.next_rev = self.next_rev + 1u64
+
+        // Fast path: at tail and below max_history cap
+        if self.cursor + 1u64 == self.history.len() && self.history.len() < self.max_history {
+            self.history.push(entry)
+            self.cursor = self.history.len() - 1u64
+            return
+        }
+
+        // Truncate redo tail and enforce bounded max_history cap
+        let keep_end: u64 = self.cursor + 1u64
+        let start_idx: u64 = if keep_end >= self.max_history { keep_end - self.max_history + 1u64 } else { 0u64 }
+        let next_hist: Vec<JsStoreEntry> = Vec.with_capacity<JsStoreEntry>(self.max_history)
+        let i: u64 = start_idx
+        while i < keep_end {
+            next_hist.push(self.history[i])
+            i = i + 1u64
+        }
+        next_hist.push(entry)
+        self.history = next_hist
+        self.cursor = self.history.len() - 1u64
+    }
+
+    pub fn snapshot_json(self) -> str {
+        let undo_s: str = if self.can_undo() { "true" } else { "false" }
+        let redo_s: str = if self.can_redo() { "true" } else { "false" }
+        let out: str = ""
+        out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"mode\":\"store-demo\",\"current\":\"")
+        out.push(json_escape_text(self.current()))
+        out.push("\",\"rev\":")
+        out.push_u64(self.current_rev())
+        out.push(",\"cursor\":")
+        out.push_u64(self.cursor)
+        out.push(",\"history_len\":")
+        out.push_u64(self.history.len())
+        out.push(",\"max_history\":")
+        out.push_u64(self.max_history)
+        out.push(",\"can_undo\":")
+        out.push(undo_s)
+        out.push(",\"can_redo\":")
+        out.push(redo_s)
+        out.push(",\"history\":[")
+        let i: u64 = 0u64
+        while i < self.history.len() {
+            let e: JsStoreEntry = self.history[i]
+            if i > 0u64 { out.push(",") }
+            out.push("{\"rev\":")
+            out.push_u64(e.rev)
+            out.push(",\"action\":\"")
+            out.push(json_escape_text(e.action))
+            out.push("\",\"state_value\":\"")
+            out.push(json_escape_text(e.state_value))
+            out.push("\",\"elapsed_ns\":")
+            out.push_u64(e.elapsed_ns)
+            out.push("}")
+            i = i + 1u64
+        }
+        out.push("]}")
+        out
+    }
+}
+
+priv fn merge_state_vars_json(state_val: str, extra_vars_json: str) -> str {
+    let out: str = ""
+    out.push("{\"state\":")
+    out.push(state_val)
+    // Locate inner object fields of extra_vars_json if non-empty
+    let n: u64 = extra_vars_json.len()
+    let open_pos: u64 = n
+    let close_pos: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        let c: u8 = extra_vars_json.byte(i)
+        if c == 123u8 && open_pos == n { open_pos = i }
+        if c == 125u8 { close_pos = i }
+        i = i + 1u64
+    }
+    if open_pos < n && close_pos > open_pos + 1u64 {
+        let has_field: bool = false
+        let j: u64 = open_pos + 1u64
+        while j < close_pos {
+            let b: u8 = extra_vars_json.byte(j)
+            if b != 32u8 && b != 9u8 && b != 10u8 && b != 13u8 {
+                has_field = true
+                break
+            }
+            j = j + 1u64
+        }
+        if has_field {
+            out.push(",")
+            let k: u64 = open_pos + 1u64
+            while k < close_pos {
+                out.push_byte(extra_vars_json.byte(k))
+                k = k + 1u64
+            }
+        }
+    }
+    out.push("}")
+    out
+}
+
+pub fn js_store_dispatch<E: JsEngineProvider>(mut store: JsStateStore, mut rt: GuardedJsRuntime, mut engine: E, reg: JsActionRegistry, action: str, extra_vars_json: str) -> JsActionOutcome {
+    let merged: str = merge_state_vars_json(store.current(), extra_vars_json)
+    let outcome: JsActionOutcome = js_action_dispatch(reg, mut rt, mut engine, action, merged)
+    if !outcome.denied && outcome.error_code.len() == 0u64 && outcome.output.len() > 0u64 {
+        store.commit_state(action, outcome.output, outcome.elapsed_ns)
+    }
+    outcome
+}

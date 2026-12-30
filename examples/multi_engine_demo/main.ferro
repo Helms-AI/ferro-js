@@ -232,6 +232,27 @@ pub fn run_actions_suite_on<E: JsEngineProvider>(mut engine: E) -> Vec<JsActionO
     out
 }
 
+pub fn run_store_suite_on<E: JsEngineProvider>(mut engine: E) -> str {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("add", "state + delta", "Add delta to state")
+    reg.register("double", "state * 2", "Double state")
+    reg.register("bad_fs", "require('fs')", "Blocked escape probe")
+
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let store: JsStateStore = js_state_store_new("10", 64u64)
+
+    // dispatch -> dispatch -> undo -> redo -> denied-action-rollback
+    let _ = js_store_dispatch(mut store, mut rt, mut engine, reg, "add", "{\"delta\":5}")
+    let _ = js_store_dispatch(mut store, mut rt, mut engine, reg, "double", "{}")
+    let _ = store.undo()
+    let _ = store.redo()
+    let _ = js_store_dispatch(mut store, mut rt, mut engine, reg, "bad_fs", "{}")
+
+    let snap: str = store.snapshot_json()
+    guarded_js_dispose(mut rt, mut engine)
+    snap
+}
+
 pub fn main() -> u8 {
     let compare: bool = has_flag("--compare-engines")
     let want_bench: bool = has_flag("--bench")
@@ -248,6 +269,13 @@ pub fn main() -> u8 {
     if mode == "actions-demo" {
         let outcomes: Vec<JsActionOutcome> = active_engine_actions_demo()
         std.sys.Stdio.write_out(js_action_outcomes_to_json(outcomes))
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    if mode == "store-demo" {
+        let snap: str = active_engine_store_demo()
+        std.sys.Stdio.write_out(snap)
         std.sys.Stdio.write_out("\n")
         return 0u8
     }
