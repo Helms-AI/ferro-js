@@ -303,6 +303,11 @@ test "js_08_playground_fragment_hooks_and_zero_script" {
     assert !contains_text(frag, "var(--ui-font,")
     assert contains_text(frag, ".fj-table td.fj-ok")
     assert contains_text(frag, ".fj-table td.fj-danger-num")
+    assert contains_text(frag, "data-js-reactive-expr")
+    assert contains_text(frag, "data-js-run-reactive")
+    assert contains_text(frag, "data-js-reactive-out")
+    assert contains_text(frag, "clamp(radius, 2, 16)")
+    assert contains_text(frag, "max(qty * price, 100)")
 }
 
 test "js_09_reactive_expr_ternary_clamp_and_sandbox_denial" {
@@ -379,6 +384,78 @@ test "js_10_reactive_ternary_perf_under_2us" {
     }
     let med_ns: u64 = median_u64(mut samples)
     std.sys.Stdio.write_out("  [perf] js_10 ferro_expr_vm reactive ternary median: ${med_ns} ns\n")
+    let ci_env: str = std.sys.Env.var("CI")
+    let ceiling_ns: u64 = if ci_env.len() > 0u64 { 10000u64 } else { 2000u64 }
+    assert med_ns < ceiling_ns
+    guarded_js_dispose(mut rt, mut vm)
+}
+
+test "js_11_action_registry_dispatch_unknown_denied_and_json" {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("sla_tier", "score >= 80 ? 100 : 40", "SLA tier score")
+    reg.register("clamp_radius", "clamp(radius, 2, 16)", "Clamp UI radius")
+    reg.register("min_floor", "max(qty * price, 100)", "Order minimum floor")
+    reg.register("bad_env", "process.env.TOKEN", "Adversarial escape")
+    assert reg.len() == 4u64
+
+    let list_j: str = reg.list_json()
+    assert contains_text(list_j, "\"schema_version\":1")
+    assert contains_text(list_j, "\"name\":\"sla_tier\"")
+    assert contains_text(list_j, "\"name\":\"clamp_radius\"")
+
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+
+    let o1: JsActionOutcome = js_action_dispatch(reg, mut rt, mut vm, "sla_tier", "{\"score\":85}")
+    assert !o1.denied && o1.error_code == "" && o1.output == "100"
+
+    let o2: JsActionOutcome = js_action_dispatch(reg, mut rt, mut vm, "clamp_radius", "{\"radius\":24}")
+    assert !o2.denied && o2.error_code == "" && o2.output == "16"
+
+    let o3: JsActionOutcome = js_action_dispatch(reg, mut rt, mut vm, "min_floor", "{\"qty\":2,\"price\":30}")
+    assert !o3.denied && o3.error_code == "" && o3.output == "100"
+
+    let o_unk: JsActionOutcome = js_action_dispatch(reg, mut rt, mut vm, "does_not_exist", "{}")
+    assert !o_unk.denied && o_unk.error_code == "E_JS_UNKNOWN_ACTION" && o_unk.output == ""
+
+    let o_den: JsActionOutcome = js_action_dispatch(reg, mut rt, mut vm, "bad_env", "{}")
+    assert o_den.denied && o_den.error_code == "E_JS_DENIED_API"
+    assert rt.dead_letters.len() == 1u64
+
+    let outcomes: Vec<JsActionOutcome> = Vec.new()
+    outcomes.push(o1)
+    outcomes.push(o_unk)
+    outcomes.push(o_den)
+    let out_j: str = js_action_outcomes_to_json(outcomes)
+    assert contains_text(out_j, "\"schema_version\":1")
+    assert contains_text(out_j, "\"E_JS_UNKNOWN_ACTION\"")
+    assert contains_text(out_j, "\"E_JS_DENIED_API\"")
+
+    guarded_js_dispose(mut rt, mut vm)
+}
+
+test "js_12_action_registry_dispatch_perf_under_2us" {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("sla_tier", "score >= 80 ? clamp(score + bonus, 0, 100) : 40", "SLA tier")
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+
+    let w: u64 = 0u64
+    while w < 16u64 {
+        let _ = js_action_dispatch(reg, mut rt, mut vm, "sla_tier", "{\"score\":85,\"bonus\":25}")
+        w = w + 1u64
+    }
+
+    let samples: Vec<u64> = Vec.with_capacity<u64>(201u64)
+    let i: u64 = 0u64
+    while i < 201u64 {
+        let o: JsActionOutcome = js_action_dispatch(reg, mut rt, mut vm, "sla_tier", "{\"score\":85,\"bonus\":25}")
+        assert !o.denied && o.output == "100"
+        samples.push(o.elapsed_ns)
+        i = i + 1u64
+    }
+    let med_ns: u64 = median_u64(mut samples)
+    std.sys.Stdio.write_out("  [perf] js_12 ferro_expr_vm action dispatch median: ${med_ns} ns\n")
     let ci_env: str = std.sys.Env.var("CI")
     let ceiling_ns: u64 = if ci_env.len() > 0u64 { 10000u64 } else { 2000u64 }
     assert med_ns < ceiling_ns
