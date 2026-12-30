@@ -214,6 +214,24 @@ pub fn run_reactive_suite_on<E: JsEngineProvider>(mut engine: E) -> Vec<Reactive
     traces
 }
 
+pub fn run_actions_suite_on<E: JsEngineProvider>(mut engine: E) -> Vec<JsActionOutcome> {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("sla_tier", "score >= 80 ? 100 : 40", "SLA tier score")
+    reg.register("clamp_radius", "clamp(radius, 2, 16)", "Clamp border radius")
+    reg.register("min_floor", "max(qty * price, 100)", "Minimum order floor")
+    reg.register("bad_env", "process.env.TOKEN", "Blocked escape probe")
+
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let out: Vec<JsActionOutcome> = Vec.new()
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "sla_tier", "{\"score\":85}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "clamp_radius", "{\"radius\":24}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "min_floor", "{\"qty\":2,\"price\":30}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "missing_action", "{}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "bad_env", "{}"))
+    guarded_js_dispose(mut rt, mut engine)
+    out
+}
+
 pub fn main() -> u8 {
     let compare: bool = has_flag("--compare-engines")
     let want_bench: bool = has_flag("--bench")
@@ -223,6 +241,13 @@ pub fn main() -> u8 {
     if mode == "reactive-bench" {
         let traces: Vec<ReactiveEvalTrace> = active_engine_reactive_bench()
         std.sys.Stdio.write_out(reactive_batch_to_json(traces))
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    if mode == "actions-demo" {
+        let outcomes: Vec<JsActionOutcome> = active_engine_actions_demo()
+        std.sys.Stdio.write_out(js_action_outcomes_to_json(outcomes))
         std.sys.Stdio.write_out("\n")
         return 0u8
     }

@@ -9,6 +9,7 @@
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
         "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
         "../../src/js/providers_builtin.ferro"
       ],
       "link_flags": []
@@ -20,6 +21,7 @@
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
         "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
         "../../src/js/providers_builtin.ferro"
       ],
       "link_flags": []
@@ -31,6 +33,7 @@
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
         "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
         "../../src/js/providers_builtin.ferro"
       ],
       "link_flags": []

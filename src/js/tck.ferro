@@ -289,7 +289,17 @@ pub fn js_playground_fragment_html(rows_html: str, active_engine_id: str, active
 
     out.push("</div>")
 
-    // Card 4: Live Capability Sandbox & Dead Letter Queue
+    // Card 4: Live Reactive Expression & Action Registry Card
+    out.push("<section class=\"fj-card\"><div class=\"fj-head\"><h3 class=\"fj-title\">Live Reactive Expression &amp; Action Registry</h3><span class=\"fj-meta\">Ternary &middot; Clamp &middot; Zero-Vtable Dispatch</span></div>")
+    out.push("<div class=\"fj-field\"><label for=\"fj-react-in\">Reactive Expression</label><input id=\"fj-react-in\" class=\"fj-input fj-mono\" type=\"text\" value=\"score >= 80 ? 100 : 40\" placeholder=\"Enter ternary or clamp expr...\" data-js-reactive-expr=\"1\"></div>")
+    out.push("<div class=\"fj-bar\"><span class=\"fj-meta\">Presets:</span><button type=\"button\" class=\"fj-btn fj-mono\" data-js-reactive-preset=\"score &gt;= 80 ? 100 : 40\">score &gt;= 80 ? 100 : 40</button><button type=\"button\" class=\"fj-btn fj-mono\" data-js-reactive-preset=\"clamp(radius, 2, 16)\">clamp(radius, 2, 16)</button><button type=\"button\" class=\"fj-btn fj-mono\" data-js-reactive-preset=\"max(qty * price, 100)\">max(qty * price, 100)</button></div>")
+    out.push("<div class=\"fj-num-row\">")
+    out.push("<div class=\"fj-field\"><label for=\"fj-score-in\">Score</label><input id=\"fj-score-in\" class=\"fj-input fj-mono\" type=\"number\" value=\"85\" data-js-score=\"1\"></div>")
+    out.push("<div class=\"fj-field\"><label for=\"fj-radius-in\">Radius</label><input id=\"fj-radius-in\" class=\"fj-input fj-mono\" type=\"number\" value=\"24\" data-js-radius=\"1\"></div>")
+    out.push("<div class=\"fj-field\"><label>Live Output</label><div class=\"fj-bar\" style=\"margin:0;padding:4px 0\"><button type=\"button\" class=\"fj-btn\" data-js-run-reactive=\"1\">Evaluate Reactive</button><span class=\"fj-out-val\" data-js-reactive-out=\"1\">100</span></div></div>")
+    out.push("</div></section>")
+
+    // Card 5: Live Capability Sandbox & Dead Letter Queue
     out.push("<section class=\"fj-card\"><div class=\"fj-head\"><h3 class=\"fj-title\">Capability Sandbox &amp; Dead Letter Queue</h3><span class=\"fj-meta\">Blocked Probes: <span class=\"fj-danger-num\" data-js-dlq-count=\"1\">1</span></span></div>")
     out.push("<p class=\"fj-sub\">Fail-closed policy (<code>8 MB</code> heap, <code>5 ms</code> timeout, <code>64 KB</code> script cap, <code>allow_eval: false</code>). Trigger an ambient escape probe below:</p>")
     out.push("<div class=\"fj-bar\"><button type=\"button\" class=\"fj-btn fj-btn-danger\" data-js-attack=\"require('fs')\">require('fs')</button><button type=\"button\" class=\"fj-btn fj-btn-danger\" data-js-attack=\"process.env\">process.env</button><button type=\"button\" class=\"fj-btn fj-btn-danger\" data-js-attack=\"fetch('https://evil.test')\">fetch('https://evil.test')</button><button type=\"button\" class=\"fj-btn fj-btn-danger\" data-js-attack=\"eval('1+1')\">eval('1+1')</button></div>")
