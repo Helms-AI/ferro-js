@@ -253,6 +253,31 @@ pub fn run_store_suite_on<E: JsEngineProvider>(mut engine: E) -> str {
     snap
 }
 
+pub fn run_pipeline_suite_on<E: JsEngineProvider>(mut engine: E) -> str {
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+
+    let ok_pipe: JsTransformPipeline = js_transform_pipeline_new()
+    ok_pipe.add_stage("normalize", "val * factor")
+    ok_pipe.add_stage("clamp", "clamp(val, 0, 100)")
+    ok_pipe.add_stage("tier", "val >= 80 ? 100 : 40")
+    let tr_ok: JsPipeTrace = js_pipeline_run(ok_pipe, mut rt, mut engine, "45", "{\"factor\":2}")
+
+    let bad_pipe: JsTransformPipeline = js_transform_pipeline_new()
+    bad_pipe.add_stage("normalize", "val * factor")
+    bad_pipe.add_stage("attack", "process.env.SECRET")
+    bad_pipe.add_stage("never_runs", "val + 999")
+    let tr_bad: JsPipeTrace = js_pipeline_run(bad_pipe, mut rt, mut engine, "45", "{\"factor\":2}")
+
+    let out: str = ""
+    out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"mode\":\"pipeline-demo\",\"ok_trace\":")
+    out.push(js_pipe_trace_to_json(tr_ok))
+    out.push(",\"denied_trace\":")
+    out.push(js_pipe_trace_to_json(tr_bad))
+    out.push("}")
+    guarded_js_dispose(mut rt, mut engine)
+    out
+}
+
 pub fn main() -> u8 {
     let compare: bool = has_flag("--compare-engines")
     let want_bench: bool = has_flag("--bench")
@@ -276,6 +301,13 @@ pub fn main() -> u8 {
     if mode == "store-demo" {
         let snap: str = active_engine_store_demo()
         std.sys.Stdio.write_out(snap)
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    if mode == "pipeline-demo" {
+        let pj: str = active_engine_pipeline_demo()
+        std.sys.Stdio.write_out(pj)
         std.sys.Stdio.write_out("\n")
         return 0u8
     }
