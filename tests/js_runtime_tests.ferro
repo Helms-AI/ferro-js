@@ -308,6 +308,23 @@ test "js_08_playground_fragment_hooks_and_zero_script" {
     assert contains_text(frag, "data-js-reactive-out")
     assert contains_text(frag, "clamp(radius, 2, 16)")
     assert contains_text(frag, "max(qty * price, 100)")
+    // Card 6: Time-Travel State Store hooks
+    assert contains_text(frag, "data-js-store-val")
+    assert contains_text(frag, "data-js-store-rev")
+    assert contains_text(frag, "data-js-store-op=\"add5\"")
+    assert contains_text(frag, "data-js-store-op=\"double\"")
+    assert contains_text(frag, "data-js-store-op=\"undo\"")
+    assert contains_text(frag, "data-js-store-op=\"redo\"")
+    assert contains_text(frag, "data-js-store-op=\"attack\"")
+    assert contains_text(frag, "data-js-store-hist")
+    // Card 7: Multi-Stage Guarded Pipeline hooks
+    assert contains_text(frag, "data-js-pipe-in")
+    assert contains_text(frag, "data-js-pipe-stage=\"0\"")
+    assert contains_text(frag, "data-js-pipe-stage=\"1\"")
+    assert contains_text(frag, "data-js-pipe-stage=\"2\"")
+    assert contains_text(frag, "data-js-pipe-run=\"ok\"")
+    assert contains_text(frag, "data-js-pipe-run=\"deny\"")
+    assert contains_text(frag, "data-js-pipe-out")
 }
 
 test "js_09_reactive_expr_ternary_clamp_and_sandbox_denial" {
