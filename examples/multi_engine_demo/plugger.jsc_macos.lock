@@ -9,6 +9,7 @@
         "../../src/js/contract.ferro",
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
         "../../src/js/providers_builtin.ferro",
         "../../providers/jsc_macos/provider.ferro",
         "bindings/bind_jsc_macos.ferro"

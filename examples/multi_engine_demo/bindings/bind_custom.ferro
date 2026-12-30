@@ -5,3 +5,8 @@ pub fn active_engine_benchmark() -> EngineBenchRow {
     let custom: MockCustomEngineProvider = mock_custom_engine_new()
     run_demo_suite_on(mut custom)
 }
+
+pub fn active_engine_reactive_bench() -> Vec<ReactiveEvalTrace> {
+    let custom: MockCustomEngineProvider = mock_custom_engine_new()
+    run_reactive_suite_on(mut custom)
+}

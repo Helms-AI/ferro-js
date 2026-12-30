@@ -54,7 +54,26 @@ impl ExprParser {
     }
 
     priv fn parse_expr(mut self) -> f64 {
-        self.parse_comparison()
+        self.parse_ternary()
+    }
+
+    priv fn parse_ternary(mut self) -> f64 {
+        let cond: f64 = self.parse_comparison()
+        if self.has_err() { return 0.0 }
+        if self.peek() == 63u8 {
+            self.pos = self.pos + 1u64
+            let t_val: f64 = self.parse_ternary()
+            if self.has_err() { return 0.0 }
+            if self.peek() != 58u8 {
+                self.set_err("E_JS_SYNTAX", "expected ':' in ternary expression")
+                return 0.0
+            }
+            self.pos = self.pos + 1u64
+            let f_val: f64 = self.parse_ternary()
+            if self.has_err() { return 0.0 }
+            return if cond != 0.0 { t_val } else { f_val }
+        }
+        cond
     }
 
     priv fn parse_comparison(mut self) -> f64 {
@@ -267,7 +286,7 @@ impl ExprParser {
             while i < args.len() { s = s + args[i]; i = i + 1u64 }
             return s
         }
-        if name == "MIN" {
+        if name == "MIN" || name == "min" {
             if args.len() == 0u64 { self.set_err("E_JS_ARITY", "MIN requires >= 1 arg"); return 0.0 }
             let m: f64 = args[0u64]
             let i: u64 = 1u64
@@ -277,7 +296,7 @@ impl ExprParser {
             }
             return m
         }
-        if name == "MAX" {
+        if name == "MAX" || name == "max" {
             if args.len() == 0u64 { self.set_err("E_JS_ARITY", "MAX requires >= 1 arg"); return 0.0 }
             let m: f64 = args[0u64]
             let i: u64 = 1u64
@@ -286,6 +305,15 @@ impl ExprParser {
                 i = i + 1u64
             }
             return m
+        }
+        if name == "CLAMP" || name == "clamp" {
+            if args.len() != 3u64 { self.set_err("E_JS_ARITY", "clamp requires 3 args"); return 0.0 }
+            let x: f64 = args[0u64]
+            let lo: f64 = args[1u64]
+            let hi: f64 = args[2u64]
+            if x < lo { return lo }
+            if x > hi { return hi }
+            return x
         }
         if name == "ROUND" {
             if args.len() != 1u64 { self.set_err("E_JS_ARITY", "ROUND requires 1 arg"); return 0.0 }

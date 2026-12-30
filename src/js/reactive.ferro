@@ -1,0 +1,83 @@
+// Ferro JS — Multi-Engine Reactive Feed Expression Evaluator & Trace Serializer.
+namespace jsrt;
+
+pub struct ReactiveBindingSpec {
+    pub channel: str,
+    pub expr: str,
+    pub vars_json: str,
+}
+
+pub struct ReactiveEvalTrace {
+    pub engine_id: str,
+    pub channel: str,
+    pub result: str,
+    pub elapsed_ns: u64,
+    pub denied: bool,
+    pub error_code: str,
+}
+
+pub fn eval_reactive_binding<E: JsEngineProvider>(mut rt: GuardedJsRuntime, mut engine: E, spec: ReactiveBindingSpec) -> ReactiveEvalTrace {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let t0: u64 = std.perf.now_ns()
+    let out: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, spec.channel, spec.expr, spec.vars_json)
+    let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+    if out.is_ok() {
+        return ReactiveEvalTrace {
+            engine_id: caps.engine_id,
+            channel: spec.channel,
+            result: out.value_or(""),
+            elapsed_ns: dt_ns,
+            denied: false,
+            error_code: "",
+        }
+    }
+    let code: str = out.err_code()
+    let is_denied: bool = code == "E_JS_DENIED_API" || code == "E_JS_EMPTY_SOURCE" || code == "E_JS_SCRIPT_TOO_LARGE"
+    ReactiveEvalTrace {
+        engine_id: caps.engine_id,
+        channel: spec.channel,
+        result: "",
+        elapsed_ns: dt_ns,
+        denied: is_denied,
+        error_code: code,
+    }
+}
+
+pub fn eval_reactive_batch<E: JsEngineProvider>(mut rt: GuardedJsRuntime, mut engine: E, specs: Vec<ReactiveBindingSpec>) -> Vec<ReactiveEvalTrace> {
+    let out: Vec<ReactiveEvalTrace> = Vec.with_capacity<ReactiveEvalTrace>(specs.len())
+    let i: u64 = 0u64
+    while i < specs.len() {
+        out.push(eval_reactive_binding(mut rt, mut engine, specs[i]))
+        i = i + 1u64
+    }
+    out
+}
+
+pub fn reactive_batch_to_json(traces: Vec<ReactiveEvalTrace>) -> str {
+    let out: str = ""
+    out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"mode\":\"reactive-bench\",\"count\":")
+    out.push_u64(traces.len())
+    out.push(",\"traces\":[")
+    let i: u64 = 0u64
+    while i < traces.len() {
+        let tr: ReactiveEvalTrace = traces[i]
+        let den_s: str = if tr.denied { "true" } else { "false" }
+        if i > 0u64 { out.push(",") }
+        out.push("{\"engine_id\":\"")
+        out.push(json_escape_text(tr.engine_id))
+        out.push("\",\"channel\":\"")
+        out.push(json_escape_text(tr.channel))
+        out.push("\",\"result\":\"")
+        out.push(json_escape_text(tr.result))
+        out.push("\",\"elapsed_ns\":")
+        out.push_u64(tr.elapsed_ns)
+        out.push(",\"denied\":")
+        out.push(den_s)
+        out.push(",\"error_code\":\"")
+        out.push(json_escape_text(tr.error_code))
+        out.push("\"}")
+        i = i + 1u64
+    }
+    out.push("]}")
+    out
+}

@@ -37,7 +37,11 @@ static void install_v8_builtins(v8::Isolate *isolate, v8::Local<v8::Context> ctx
         "function MAX() { return Math.max.apply(null, arguments); }\n"
         "function ROUND(x) { return Math.round(x); }\n"
         "function ABS(x) { return Math.abs(x); }\n"
-        "function IF(c, a, b) { return c ? a : b; }\n";
+        "function IF(c, a, b) { return c ? a : b; }\n"
+        "function min() { return Math.min.apply(null, arguments); }\n"
+        "function max() { return Math.max.apply(null, arguments); }\n"
+        "function clamp(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }\n"
+        "function CLAMP(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }\n";
     v8::Local<v8::String> src = v8::String::NewFromUtf8(isolate, prelude).ToLocalChecked();
     v8::Local<v8::Script> script;
     if (v8::Script::Compile(ctx, src).ToLocal(&script)) {
