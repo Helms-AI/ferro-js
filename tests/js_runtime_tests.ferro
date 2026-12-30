@@ -461,3 +461,109 @@ test "js_12_action_registry_dispatch_perf_under_2us" {
     assert med_ns < ceiling_ns
     guarded_js_dispose(mut rt, mut vm)
 }
+
+test "js_13_timetravel_store_dispatch_undo_redo_and_denied_rollback" {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("add", "state + delta", "Add delta to state")
+    reg.register("double", "state * 2", "Double state")
+    reg.register("bad_fs", "require('fs')", "Denied ambient escape")
+
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+    let store: JsStateStore = js_state_store_new("10", 64u64)
+
+    assert store.current() == "10"
+    assert store.current_rev() == 0u64
+    assert !store.can_undo() && !store.can_redo()
+
+    let o1: JsActionOutcome = js_store_dispatch(mut store, mut rt, mut vm, reg, "add", "{\"delta\":5}")
+    assert !o1.denied && o1.output == "15"
+    assert store.current() == "15" && store.current_rev() == 1u64
+    assert store.can_undo() && !store.can_redo()
+
+    let o2: JsActionOutcome = js_store_dispatch(mut store, mut rt, mut vm, reg, "double", "{}")
+    assert !o2.denied && o2.output == "30"
+    assert store.current() == "30" && store.current_rev() == 2u64
+
+    // Undo -> 15, Redo -> 30
+    assert store.undo()
+    assert store.current() == "15" && store.current_rev() == 1u64 && store.can_redo()
+    assert store.redo()
+    assert store.current() == "30" && store.current_rev() == 2u64 && !store.can_redo()
+
+    // Adversarial denied action MUST NOT mutate state or rev, and routes to dead-letter sink
+    let o_den: JsActionOutcome = js_store_dispatch(mut store, mut rt, mut vm, reg, "bad_fs", "{}")
+    assert o_den.denied && o_den.error_code == "E_JS_DENIED_API"
+    assert store.current() == "30" && store.current_rev() == 2u64
+    assert rt.dead_letters.len() == 1u64
+
+    // Branch truncation: undo then dispatch new action clears redo tail
+    assert store.undo()
+    assert store.current() == "15"
+    let o3: JsActionOutcome = js_store_dispatch(mut store, mut rt, mut vm, reg, "add", "{\"delta\":100}")
+    assert !o3.denied && o3.output == "115"
+    assert store.current() == "115" && !store.can_redo() && store.history_len() == 3u64
+
+    let snap: str = store.snapshot_json()
+    assert contains_text(snap, "\"schema_version\":1")
+    assert contains_text(snap, "\"current\":\"115\"")
+    assert contains_text(snap, "\"can_undo\":true")
+    assert contains_text(snap, "\"can_redo\":false")
+
+    guarded_js_dispose(mut rt, mut vm)
+}
+
+test "js_14_timetravel_store_bounded_history_cap" {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("inc", "state + 1", "Increment state")
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+    let store: JsStateStore = js_state_store_new("0", 4u64)
+
+    let i: u64 = 0u64
+    while i < 10u64 {
+        let o: JsActionOutcome = js_store_dispatch(mut store, mut rt, mut vm, reg, "inc", "{}")
+        assert !o.denied
+        assert store.history_len() <= 4u64
+        i = i + 1u64
+    }
+    assert store.current() == "10"
+    assert store.history_len() == 4u64
+    guarded_js_dispose(mut rt, mut vm)
+}
+
+test "js_15_timetravel_store_perf_under_3us" {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("inc", "state + 1", "Increment state")
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+    let store: JsStateStore = js_state_store_new("0", 64u64)
+
+    // Warmup
+    let w: u64 = 0u64
+    while w < 16u64 {
+        let _ = js_store_dispatch(mut store, mut rt, mut vm, reg, "inc", "{}")
+        let _ = store.undo()
+        let _ = store.redo()
+        w = w + 1u64
+    }
+
+    let samples: Vec<u64> = Vec.with_capacity<u64>(201u64)
+    let i: u64 = 0u64
+    while i < 201u64 {
+        let t0: u64 = std.perf.now_ns()
+        let o: JsActionOutcome = js_store_dispatch(mut store, mut rt, mut vm, reg, "inc", "{}")
+        let u: bool = store.undo()
+        let r: bool = store.redo()
+        let dt: u64 = std.perf.now_ns().wrapping_sub(t0)
+        assert !o.denied && u && r
+        samples.push(dt)
+        i = i + 1u64
+    }
+    let med_ns: u64 = median_u64(mut samples)
+    std.sys.Stdio.write_out("  [perf] js_15 ferro_expr_vm store dispatch+undo+redo median: ${med_ns} ns\n")
+    let ci_env: str = std.sys.Env.var("CI")
+    let ceiling_ns: u64 = if ci_env.len() > 0u64 { 12000u64 } else { 3000u64 }
+    assert med_ns < ceiling_ns
+    guarded_js_dispose(mut rt, mut vm)
+}
