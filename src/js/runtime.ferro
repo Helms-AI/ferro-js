@@ -238,7 +238,8 @@ pub fn guarded_js_status_json<E: JsEngineProvider>(rt: GuardedJsRuntime, engine:
     let init_s: str = if rt.initialized { "true" } else { "false" }
     let jit_s: str = if caps.supports_jit { "true" } else { "false" }
     let zero_s: str = if caps.zero_binary_overhead { "true" } else { "false" }
-    let out: str = "{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"engine_id\":\""
+    let out: str = ""
+    out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"engine_id\":\"")
     out.push(json_escape_text(caps.engine_id))
     out.push("\",\"engine_version\":\"")
     out.push(json_escape_text(caps.engine_version))

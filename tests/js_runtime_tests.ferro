@@ -53,6 +53,7 @@ test "js_02_tck_webview_jit_bridge_passes_all_6_checks" {
     assert rep.ok
     assert rep.passed == 6u64
     assert rep.failed == 0u64
+    assert rep.details.len() == 6u64
 }
 
 test "js_03_tck_mock_custom_engine_passes_all_6_checks" {
@@ -62,6 +63,7 @@ test "js_03_tck_mock_custom_engine_passes_all_6_checks" {
     assert rep.ok
     assert rep.passed == 6u64
     assert rep.failed == 0u64
+    assert rep.details.len() == 6u64
 }
 
 test "js_04_sandbox_policy_strict_defaults_and_adversarial_blocks" {
@@ -246,4 +248,57 @@ test "js_07_datagrid_1000_row_formula_batch_under_2ms" {
     let ci_env: str = std.sys.Env.var("CI")
     let ceiling_ns: u64 = if ci_env.len() > 0u64 { 10000000u64 } else { 2000000u64 }
     assert bench.total_ns < ceiling_ns
+}
+
+test "js_08_playground_fragment_hooks_and_zero_script" {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let tck: JsTckReport = run_js_runtime_tck(mut vm)
+    let batch: JsBatchBenchResult = run_datagrid_formula_batch(mut vm, 1000u64)
+    let rows_html: str = "<tr class=\"fj-eng-row is-active\" data-js-engine=\"ferro-expr-vm\" data-js-meta=\"0.1.0 · No JIT · 0 KB\"><td><code>ferro-expr-vm</code></td></tr>"
+    let frag: str = js_playground_fragment_html(rows_html, tck.engine_id, "0.1.0 · No JIT · 0 KB", batch.total_us)
+    assert contains_text(frag, "class=\"fj-fragment\"")
+    assert contains_text(frag, "data-js-playground=\"1\"")
+    assert contains_text(frag, "data-js-active-engine")
+    assert contains_text(frag, "data-js-active-meta")
+    assert contains_text(frag, "data-js-engine=")
+    assert contains_text(frag, "data-js-formula")
+    assert contains_text(frag, "data-js-qty")
+    assert contains_text(frag, "data-js-price")
+    assert contains_text(frag, "data-js-discount")
+    assert contains_text(frag, "data-js-run-formula")
+    assert contains_text(frag, "data-js-formula-out")
+    assert contains_text(frag, "data-js-formula-us")
+    assert contains_text(frag, "data-js-calc-row")
+    assert contains_text(frag, "js-calc-total")
+    assert contains_text(frag, "id=\"js-genui-counter\"")
+    assert contains_text(frag, "data-js-reduce=\"inc\"")
+    assert contains_text(frag, "data-js-reduce=\"dec\"")
+    assert contains_text(frag, "data-js-reduce=\"double\"")
+    assert contains_text(frag, "data-js-reduce=\"reset\"")
+    assert contains_text(frag, "data-js-state-json")
+    assert contains_text(frag, "data-js-attack=\"require('fs')\"")
+    assert contains_text(frag, "data-js-attack=\"process.env\"")
+    assert contains_text(frag, "data-js-dlq-count")
+    assert contains_text(frag, "data-js-dlq")
+    assert !contains_text(frag, "<script")
+    assert !contains_text(frag, "<!doctype")
+    assert !contains_text(frag, "<body")
+    // Verify canonical ferro-ui CSS theme tokens (for Light + all 6 Studio themes)
+    assert contains_text(frag, "var(--ui-bg-surface,")
+    assert contains_text(frag, "var(--ui-bg-elevated,")
+    assert contains_text(frag, "var(--ui-border-subtle,")
+    assert contains_text(frag, "var(--ui-border-strong,")
+    assert contains_text(frag, "var(--ui-text-primary,")
+    assert contains_text(frag, "var(--ui-text-muted,")
+    assert contains_text(frag, "var(--ui-success,")
+    assert contains_text(frag, "var(--ui-radius-md,")
+    assert contains_text(frag, "var(--ui-font-sans,")
+    assert !contains_text(frag, "var(--ui-surface,")
+    assert !contains_text(frag, "var(--ui-surface-2,")
+    assert !contains_text(frag, "var(--ui-border,")
+    assert !contains_text(frag, "var(--ui-text,")
+    assert !contains_text(frag, "var(--ui-muted,")
+    assert !contains_text(frag, "var(--ui-ok,")
+    assert !contains_text(frag, "var(--ui-radius,")
+    assert !contains_text(frag, "var(--ui-font,")
 }

@@ -122,7 +122,19 @@ priv fn flag_value(flag: str, fallback: str) -> str {
     fallback
 }
 
-priv fn render_matrix_rows_html(rows: Vec<EngineBenchRow>) -> str {
+priv fn engine_meta_label(r: EngineBenchRow) -> str {
+    let jit_s: str = if r.supports_jit { "JIT" } else { "No JIT" }
+    let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "External" }
+    let out: str = ""
+    out.push(r.engine_version)
+    out.push(" · ")
+    out.push(jit_s)
+    out.push(" · ")
+    out.push(ov_s)
+    out
+}
+
+priv fn render_matrix_rows_html(rows: Vec<EngineBenchRow>, active_id: str) -> str {
     let out: str = ""
     let i: u64 = 0u64
     while i < rows.len() {
@@ -130,17 +142,21 @@ priv fn render_matrix_rows_html(rows: Vec<EngineBenchRow>) -> str {
         let jit_s: str = if r.supports_jit { "Yes" } else { "No" }
         let heap_s: str = if r.supports_heap_limit { "Yes" } else { "No" }
         let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "External" }
-        out.push("<tr><td><code>")
+        let cls: str = if r.engine_id == active_id { "fj-eng-row is-active" } else { "fj-eng-row" }
+        let meta: str = engine_meta_label(r)
+        out.push("<tr class=\"")
+        out.push(cls)
+        out.push("\" data-js-engine=\"")
+        out.push(r.engine_id)
+        out.push("\" data-js-meta=\"")
+        out.push(meta)
+        out.push("\"><td><code>")
         out.push(r.engine_id)
         out.push("</code></td><td class=\"fj-ok\">")
         out.push_u64(r.tck_passed)
-        out.push("/6</td><td><code>")
-        out.push(r.formula_val)
-        out.push("</code></td><td><code>")
-        out.push(r.reducer_val)
-        out.push("</code></td><td><code>")
-        out.push(r.sandbox_blocked_code)
-        out.push("</code></td><td>")
+        out.push("/6</td><td>")
+        out.push_u64(r.eval_ns)
+        out.push(" ns</td><td>")
         out.push_u64(r.batch_1000_us)
         out.push(" &micro;s</td><td>")
         out.push(jit_s)
@@ -154,16 +170,14 @@ priv fn render_matrix_rows_html(rows: Vec<EngineBenchRow>) -> str {
     out
 }
 
-priv fn render_fragment_html(rows: Vec<EngineBenchRow>) -> str {
-    let frag: str = "<style>.fj-fragment{font-family:-apple-system,system-ui,sans-serif;color:#e2e8f0;background:#111827;border:1px solid #1f2937;border-radius:8px;padding:18px}.fj-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px}.fj-title{font-size:16px;font-weight:600;margin:0}.fj-sub{color:#94a3b8;font-size:12px;margin:0 0 14px}.fj-table{border-collapse:collapse;width:100%;background:#1e293b;border-radius:6px;overflow:hidden}.fj-table th,.fj-table td{padding:9px 12px;text-align:left;border-bottom:1px solid #334155;font-size:12px}.fj-table th{background:#0f172a;color:#94a3b8;font-weight:600}.fj-fragment code{font-family:ui-monospace,monospace;color:#38bdf8}.fj-ok{color:#4ade80;font-weight:600}</style><div class=\"fj-fragment\"><div class=\"fj-head\"><h2 class=\"fj-title\">Ferro JS (@ferro/js-runtime@1) &mdash; Pluggable Engine Matrix</h2><span class=\"fj-ok\">Zero-Vtable &middot; 1,000-Row Batch</span></div><p class=\"fj-sub\">Formula: <code>qty * price * (100 - discount) / 100</code> (= <code>162</code>) &middot; Reducer: <code>increment</code> (= <code>{\"count\":2}</code>) &middot; Sandbox probe: <code>require('fs')</code></p><table class=\"fj-table\"><thead><tr><th>Engine ID</th><th>TCK</th><th>Formula</th><th>Reducer</th><th>Sandbox</th><th>1,000 Rows</th><th>JIT</th><th>Heap Limit</th><th>Overhead</th></tr></thead><tbody>"
-    frag.push(render_matrix_rows_html(rows))
-    frag.push("</tbody></table></div>\n")
-    frag
+priv fn render_fragment_html(rows: Vec<EngineBenchRow>, active: EngineBenchRow) -> str {
+    let rows_html: str = render_matrix_rows_html(rows, active.engine_id)
+    js_playground_fragment_html(rows_html, active.engine_id, engine_meta_label(active), active.batch_1000_us)
 }
 
-priv fn render_html_report(rows: Vec<EngineBenchRow>) -> str {
-    let html: str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Ferro JS Multi-Engine Comparison</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:32px}</style></head><body>"
-    html.push(render_fragment_html(rows))
+priv fn render_html_report(rows: Vec<EngineBenchRow>, active: EngineBenchRow) -> str {
+    let html: str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Ferro JS Interactive Multi-Engine Studio</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0b1120;color:#e2e8f0;margin:28px}</style></head><body>"
+    html.push(render_fragment_html(rows, active))
     html.push("</body></html>\n")
     html
 }
@@ -194,12 +208,12 @@ pub fn main() -> u8 {
     }
 
     if mode == "fragment" {
-        std.sys.Stdio.write_out(render_fragment_html(rows))
+        std.sys.Stdio.write_out(render_fragment_html(rows, active))
         return 0u8
     }
 
     if mode == "html" {
-        std.sys.Stdio.write_out(render_html_report(rows))
+        std.sys.Stdio.write_out(render_html_report(rows, active))
         return 0u8
     }
 
