@@ -1,0 +1,154 @@
+// Ferro JS — Zero-Vtable Named Action Registry & Monomorphized Multi-Engine Dispatcher.
+namespace jsrt;
+
+pub struct JsActionSpec {
+    pub name: str,
+    pub expr: str,
+    pub description: str,
+}
+
+pub struct JsActionOutcome {
+    pub action: str,
+    pub engine_id: str,
+    pub output: str,
+    pub elapsed_ns: u64,
+    pub denied: bool,
+    pub error_code: str,
+}
+
+pub struct JsActionRegistry {
+    pub actions: Vec<JsActionSpec>,
+}
+
+pub fn js_action_registry_new() -> JsActionRegistry {
+    let v: Vec<JsActionSpec> = Vec.new()
+    JsActionRegistry { actions: v }
+}
+
+impl JsActionRegistry {
+    pub fn register(mut self, name: str, expr: str, description: str) {
+        let i: u64 = 0u64
+        while i < self.actions.len() {
+            if self.actions[i].name == name {
+                self.actions[i] = JsActionSpec { name: name, expr: expr, description: description }
+                return
+            }
+            i = i + 1u64
+        }
+        self.actions.push(JsActionSpec { name: name, expr: expr, description: description })
+    }
+
+    pub fn len(self) -> u64 {
+        self.actions.len()
+    }
+
+    pub fn find_expr(self, name: str) -> str {
+        let i: u64 = 0u64
+        while i < self.actions.len() {
+            if self.actions[i].name == name {
+                return self.actions[i].expr
+            }
+            i = i + 1u64
+        }
+        ""
+    }
+
+    pub fn has_action(self, name: str) -> bool {
+        let i: u64 = 0u64
+        while i < self.actions.len() {
+            if self.actions[i].name == name { return true }
+            i = i + 1u64
+        }
+        false
+    }
+
+    pub fn list_json(self) -> str {
+        let out: str = ""
+        out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"count\":")
+        out.push_u64(self.actions.len())
+        out.push(",\"actions\":[")
+        let i: u64 = 0u64
+        while i < self.actions.len() {
+            let a: JsActionSpec = self.actions[i]
+            if i > 0u64 { out.push(",") }
+            out.push("{\"name\":\"")
+            out.push(json_escape_text(a.name))
+            out.push("\",\"expr\":\"")
+            out.push(json_escape_text(a.expr))
+            out.push("\",\"description\":\"")
+            out.push(json_escape_text(a.description))
+            out.push("\"}")
+            i = i + 1u64
+        }
+        out.push("]}")
+        out
+    }
+}
+
+pub fn js_action_dispatch<E: JsEngineProvider>(reg: JsActionRegistry, mut rt: GuardedJsRuntime, mut engine: E, name: str, vars_json: str) -> JsActionOutcome {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let t0: u64 = std.perf.now_ns()
+    if !reg.has_action(name) {
+        let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+        return JsActionOutcome {
+            action: name,
+            engine_id: caps.engine_id,
+            output: "",
+            elapsed_ns: dt_ns,
+            denied: false,
+            error_code: "E_JS_UNKNOWN_ACTION",
+        }
+    }
+    let expr: str = reg.find_expr(name)
+    let out: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, name, expr, vars_json)
+    let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+    if out.is_ok() {
+        return JsActionOutcome {
+            action: name,
+            engine_id: caps.engine_id,
+            output: out.value_or(""),
+            elapsed_ns: dt_ns,
+            denied: false,
+            error_code: "",
+        }
+    }
+    let code: str = out.err_code()
+    let is_denied: bool = code == "E_JS_DENIED_API" || code == "E_JS_EMPTY_SOURCE" || code == "E_JS_SCRIPT_TOO_LARGE"
+    JsActionOutcome {
+        action: name,
+        engine_id: caps.engine_id,
+        output: "",
+        elapsed_ns: dt_ns,
+        denied: is_denied,
+        error_code: code,
+    }
+}
+
+pub fn js_action_outcomes_to_json(outcomes: Vec<JsActionOutcome>) -> str {
+    let out: str = ""
+    out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"mode\":\"actions-demo\",\"count\":")
+    out.push_u64(outcomes.len())
+    out.push(",\"outcomes\":[")
+    let i: u64 = 0u64
+    while i < outcomes.len() {
+        let o: JsActionOutcome = outcomes[i]
+        let den_s: str = if o.denied { "true" } else { "false" }
+        if i > 0u64 { out.push(",") }
+        out.push("{\"action\":\"")
+        out.push(json_escape_text(o.action))
+        out.push("\",\"engine_id\":\"")
+        out.push(json_escape_text(o.engine_id))
+        out.push("\",\"output\":\"")
+        out.push(json_escape_text(o.output))
+        out.push("\",\"elapsed_ns\":")
+        out.push_u64(o.elapsed_ns)
+        out.push(",\"denied\":")
+        out.push(den_s)
+        out.push(",\"error_code\":\"")
+        out.push(json_escape_text(o.error_code))
+        out.push("\"}")
+        i = i + 1u64
+    }
+    out.push("]}")
+    out
+}

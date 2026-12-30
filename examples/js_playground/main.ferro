@@ -1,0 +1,108 @@
+// Ferro JS Playground CLI — Run 6/6 TCK or evaluate sandboxed DataGrid formulas.
+namespace jsrt;
+
+priv fn has_flag(flag: str) -> bool {
+    let n: u64 = std.sys.Env.argc()
+    let i: u64 = 1u64
+    while i < n {
+        if std.sys.Env.raw_arg(i) == flag { return true }
+        i = i + 1u64
+    }
+    false
+}
+
+priv fn flag_value(flag: str, fallback: str) -> str {
+    let n: u64 = std.sys.Env.argc()
+    let i: u64 = 1u64
+    while i < n {
+        if std.sys.Env.raw_arg(i) == flag && i + 1u64 < n {
+            return std.sys.Env.raw_arg(i + 1u64)
+        }
+        i = i + 1u64
+    }
+    fallback
+}
+
+pub fn main() -> u8 {
+    let want_tck: bool = has_flag("--tck")
+    let want_json: bool = has_flag("--json")
+    let formula: str = flag_value("--formula", "")
+    let row_json: str = flag_value("--row", "{}")
+    let eval_src: str = flag_value("--eval", "")
+
+    if want_tck {
+        let vm: FerroExprVm = ferro_expr_vm_new()
+        let r1: JsTckReport = run_js_runtime_tck(mut vm)
+        let wv: WebViewJitProvider = webview_jit_provider_new("wkwebview-macos")
+        let r2: JsTckReport = run_js_runtime_tck(mut wv)
+        let mk: MockCustomEngineProvider = mock_custom_engine_new()
+        let r3: JsTckReport = run_js_runtime_tck(mut mk)
+        let all_ok: bool = r1.ok && r2.ok && r3.ok
+        let ok_s: str = if all_ok { "true" } else { "false" }
+        if want_json {
+            let out: str = "{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"ok\":"
+            out.push(ok_s)
+            out.push(",\"reports\":[")
+            out.push(r1.to_json())
+            out.push(",")
+            out.push(r2.to_json())
+            out.push(",")
+            out.push(r3.to_json())
+            out.push("]}\n")
+            std.sys.Stdio.write_out(out)
+        } else {
+            std.sys.Stdio.write_out("Ferro JS TCK: ferro-expr-vm=${r1.passed}/6 webview-jit-bridge=${r2.passed}/6 custom-mock=${r3.passed}/6\n")
+        }
+        return if all_ok { 0u8 } else { 1u8 }
+    }
+
+    if formula.len() > 0u64 {
+        let vm: FerroExprVm = ferro_expr_vm_new()
+        let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+        let res: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut vm, "cli-formula", formula, row_json)
+        guarded_js_dispose(mut rt, mut vm)
+        if res.is_ok() {
+            let out: str = "{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"engine_id\":\"ferro-expr-vm\",\"ok\":true,\"value_json\":\""
+            out.push(json_escape_text(res.value_or("")))
+            out.push("\",\"elapsed_us\":")
+            out.push_u64(res.elapsed_us())
+            out.push("}\n")
+            std.sys.Stdio.write_out(out)
+            return 0u8
+        }
+        let err_out: str = "{\"schema_version\":1,\"ok\":false,\"code\":\""
+        err_out.push(json_escape_text(res.err_code()))
+        err_out.push("\",\"message\":\"")
+        err_out.push(json_escape_text(res.err_message()))
+        err_out.push("\"}\n")
+        std.sys.Stdio.write_out(err_out)
+        return 1u8
+    }
+
+    if eval_src.len() > 0u64 {
+        let vm: FerroExprVm = ferro_expr_vm_new()
+        let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+        let res: JsEvalOutcome = guarded_js_eval(mut rt, mut vm, JsEvalRequest {
+            corr_id: "cli-eval",
+            module_id: "cli",
+            source: eval_src,
+            input_json: row_json,
+        })
+        guarded_js_dispose(mut rt, mut vm)
+        if res.is_ok() {
+            let out: str = "{\"schema_version\":1,\"engine_id\":\"ferro-expr-vm\",\"ok\":true,\"value_json\":\""
+            out.push(json_escape_text(res.value_or("")))
+            out.push("\"}\n")
+            std.sys.Stdio.write_out(out)
+            return 0u8
+        }
+        let err_out: str = "{\"schema_version\":1,\"ok\":false,\"code\":\""
+        err_out.push(json_escape_text(res.err_code()))
+        err_out.push("\"}\n")
+        std.sys.Stdio.write_out(err_out)
+        return 1u8
+    }
+
+    std.sys.Stdio.write_out("Usage: js_playground [--tck --json] | [--formula <expr> --row <json>] | [--eval <expr>]\n")
+    0u8
+}

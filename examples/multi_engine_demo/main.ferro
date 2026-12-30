@@ -1,0 +1,379 @@
+// Ferro JS — Pluggable Multi-Engine Side-by-Side Comparison, Fragment & 1,000-Row Benchmark Demo.
+// Swap engines at compile time via `--plugger plugger.expr_vm.lock | plugger.jsc_macos.lock | plugger.custom.lock`
+// with ZERO edits to this file!
+namespace jsrt;
+
+pub struct EngineBenchRow {
+    pub engine_id: str,
+    pub engine_version: str,
+    pub tck_passed: u64,
+    pub tck_failed: u64,
+    pub formula_val: str,
+    pub reducer_val: str,
+    pub sandbox_blocked_code: str,
+    pub eval_ns: u64,
+    pub batch_1000_ns: u64,
+    pub batch_1000_us: u64,
+    pub supports_jit: bool,
+    pub supports_heap_limit: bool,
+    pub zero_binary_overhead: bool,
+}
+
+pub fn run_demo_suite_on<E: JsEngineProvider>(mut engine: E) -> EngineBenchRow {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let tck: JsTckReport = run_js_runtime_tck(mut engine)
+    let batch: JsBatchBenchResult = run_datagrid_formula_batch(mut engine, 1000u64)
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+
+    // 1. DataGrid formula with discount: qty * price * (100 - discount) / 100 -> 162
+    let row_json: str = "{\"qty\":12,\"price\":15,\"discount\":10}"
+    let t0: u64 = std.perf.now_ns()
+    let f_out: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, "demo-formula", "qty * price * (100 - discount) / 100", row_json)
+    let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+
+    // 2. Interactive GenUI / MVU reducer: increment counter
+    let r_out: JsEvalOutcome = guarded_js_call_reducer(mut rt, mut engine, "demo-reducer", "counter", "{\"count\":1}", "{\"type\":\"increment\"}")
+
+    // 3. Adversarial sandbox probe: require('fs') MUST be blocked into JsDeadLetterSink
+    let s_out: JsEvalOutcome = guarded_js_eval(mut rt, mut engine, JsEvalRequest {
+        corr_id: "demo-attack",
+        module_id: "untrusted",
+        source: "require('fs').readFileSync('/etc/passwd')",
+        input_json: "{}",
+    })
+
+    guarded_js_dispose(mut rt, mut engine)
+    EngineBenchRow {
+        engine_id: caps.engine_id,
+        engine_version: caps.engine_version,
+        tck_passed: tck.passed,
+        tck_failed: tck.failed,
+        formula_val: f_out.value_or(""),
+        reducer_val: r_out.value_or(""),
+        sandbox_blocked_code: s_out.err_code(),
+        eval_ns: dt_ns,
+        batch_1000_ns: batch.total_ns,
+        batch_1000_us: batch.total_us,
+        supports_jit: caps.supports_jit,
+        supports_heap_limit: caps.supports_heap_limit,
+        zero_binary_overhead: caps.zero_binary_overhead,
+    }
+}
+
+priv fn row_to_json(r: EngineBenchRow) -> str {
+    let jit_s: str = if r.supports_jit { "true" } else { "false" }
+    let heap_s: str = if r.supports_heap_limit { "true" } else { "false" }
+    let zero_s: str = if r.zero_binary_overhead { "true" } else { "false" }
+    let eval_us: u64 = r.eval_ns / 1000u64
+    let ns_per_row: u64 = r.batch_1000_ns / 1000u64
+    let out: str = "{\"engine_id\":\""
+    out.push(json_escape_text(r.engine_id))
+    out.push("\",\"engine_version\":\"")
+    out.push(json_escape_text(r.engine_version))
+    out.push("\",\"tck_passed\":")
+    out.push_u64(r.tck_passed)
+    out.push(",\"tck_failed\":")
+    out.push_u64(r.tck_failed)
+    out.push(",\"formula_val\":\"")
+    out.push(json_escape_text(r.formula_val))
+    out.push("\",\"reducer_val\":\"")
+    out.push(json_escape_text(r.reducer_val))
+    out.push("\",\"sandbox_blocked_code\":\"")
+    out.push(json_escape_text(r.sandbox_blocked_code))
+    out.push("\",\"eval_ns\":")
+    out.push_u64(r.eval_ns)
+    out.push(",\"eval_us\":")
+    out.push_u64(eval_us)
+    out.push(",\"batch_1000_ns\":")
+    out.push_u64(r.batch_1000_ns)
+    out.push(",\"batch_1000_us\":")
+    out.push_u64(r.batch_1000_us)
+    out.push(",\"ns_per_row\":")
+    out.push_u64(ns_per_row)
+    out.push(",\"supports_jit\":")
+    out.push(jit_s)
+    out.push(",\"supports_heap_limit\":")
+    out.push(heap_s)
+    out.push(",\"zero_binary_overhead\":")
+    out.push(zero_s)
+    out.push("}")
+    out
+}
+
+priv fn has_flag(flag: str) -> bool {
+    let n: u64 = std.sys.Env.argc()
+    let i: u64 = 1u64
+    while i < n {
+        if std.sys.Env.raw_arg(i) == flag { return true }
+        i = i + 1u64
+    }
+    false
+}
+
+priv fn flag_value(flag: str, fallback: str) -> str {
+    let n: u64 = std.sys.Env.argc()
+    let i: u64 = 1u64
+    while i < n {
+        if std.sys.Env.raw_arg(i) == flag && i + 1u64 < n {
+            return std.sys.Env.raw_arg(i + 1u64)
+        }
+        i = i + 1u64
+    }
+    fallback
+}
+
+priv fn engine_meta_label(r: EngineBenchRow) -> str {
+    let jit_s: str = if r.supports_jit { "JIT" } else { "No JIT" }
+    let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "External" }
+    let out: str = ""
+    out.push(r.engine_version)
+    out.push(" · ")
+    out.push(jit_s)
+    out.push(" · ")
+    out.push(ov_s)
+    out
+}
+
+priv fn render_matrix_rows_html(rows: Vec<EngineBenchRow>, active_id: str) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    while i < rows.len() {
+        let r: EngineBenchRow = rows[i]
+        let jit_s: str = if r.supports_jit { "Yes" } else { "No" }
+        let heap_s: str = if r.supports_heap_limit { "Yes" } else { "No" }
+        let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "External" }
+        let cls: str = if r.engine_id == active_id { "fj-eng-row is-active" } else { "fj-eng-row" }
+        let meta: str = engine_meta_label(r)
+        out.push("<tr class=\"")
+        out.push(cls)
+        out.push("\" data-js-engine=\"")
+        out.push(r.engine_id)
+        out.push("\" data-js-meta=\"")
+        out.push(meta)
+        out.push("\"><td><code>")
+        out.push(r.engine_id)
+        out.push("</code></td><td class=\"fj-ok\">")
+        out.push_u64(r.tck_passed)
+        out.push("/6</td><td>")
+        out.push_u64(r.eval_ns)
+        out.push(" ns</td><td>")
+        out.push_u64(r.batch_1000_us)
+        out.push(" &micro;s</td><td>")
+        out.push(jit_s)
+        out.push("</td><td>")
+        out.push(heap_s)
+        out.push("</td><td>")
+        out.push(ov_s)
+        out.push("</td></tr>")
+        i = i + 1u64
+    }
+    out
+}
+
+priv fn render_fragment_html(rows: Vec<EngineBenchRow>, active: EngineBenchRow) -> str {
+    let rows_html: str = render_matrix_rows_html(rows, active.engine_id)
+    js_playground_fragment_html(rows_html, active.engine_id, engine_meta_label(active), active.batch_1000_us)
+}
+
+priv fn render_html_report(rows: Vec<EngineBenchRow>, active: EngineBenchRow) -> str {
+    let html: str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Ferro JS Interactive Multi-Engine Studio</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#0b1120;color:#e2e8f0;margin:28px}</style></head><body>"
+    html.push(render_fragment_html(rows, active))
+    html.push("</body></html>\n")
+    html
+}
+
+pub fn demo_reactive_specs() -> Vec<ReactiveBindingSpec> {
+    let specs: Vec<ReactiveBindingSpec> = Vec.new()
+    specs.push(ReactiveBindingSpec {
+        channel: "sla.score",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : min(score, 50)",
+        vars_json: "{\"score\":85,\"bonus\":25}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "sla.fallback",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : max(score, 40)",
+        vars_json: "{\"score\":30,\"bonus\":10}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "ui.radius",
+        expr: "clamp(raw_radius, 2, 14)",
+        vars_json: "{\"raw_radius\":24}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "adv.env",
+        expr: "process.env.SECRET",
+        vars_json: "{}",
+    })
+    specs
+}
+
+pub fn run_reactive_suite_on<E: JsEngineProvider>(mut engine: E) -> Vec<ReactiveEvalTrace> {
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let traces: Vec<ReactiveEvalTrace> = eval_reactive_batch(mut rt, mut engine, demo_reactive_specs())
+    guarded_js_dispose(mut rt, mut engine)
+    traces
+}
+
+pub fn run_actions_suite_on<E: JsEngineProvider>(mut engine: E) -> Vec<JsActionOutcome> {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("sla_tier", "score >= 80 ? 100 : 40", "SLA tier score")
+    reg.register("clamp_radius", "clamp(radius, 2, 16)", "Clamp border radius")
+    reg.register("min_floor", "max(qty * price, 100)", "Minimum order floor")
+    reg.register("bad_env", "process.env.TOKEN", "Blocked escape probe")
+
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let out: Vec<JsActionOutcome> = Vec.new()
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "sla_tier", "{\"score\":85}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "clamp_radius", "{\"radius\":24}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "min_floor", "{\"qty\":2,\"price\":30}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "missing_action", "{}"))
+    out.push(js_action_dispatch(reg, mut rt, mut engine, "bad_env", "{}"))
+    guarded_js_dispose(mut rt, mut engine)
+    out
+}
+
+pub fn run_store_suite_on<E: JsEngineProvider>(mut engine: E) -> str {
+    let reg: JsActionRegistry = js_action_registry_new()
+    reg.register("add", "state + delta", "Add delta to state")
+    reg.register("double", "state * 2", "Double state")
+    reg.register("bad_fs", "require('fs')", "Blocked escape probe")
+
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let store: JsStateStore = js_state_store_new("10", 64u64)
+
+    // dispatch -> dispatch -> undo -> redo -> denied-action-rollback
+    let _ = js_store_dispatch(mut store, mut rt, mut engine, reg, "add", "{\"delta\":5}")
+    let _ = js_store_dispatch(mut store, mut rt, mut engine, reg, "double", "{}")
+    let _ = store.undo()
+    let _ = store.redo()
+    let _ = js_store_dispatch(mut store, mut rt, mut engine, reg, "bad_fs", "{}")
+
+    let snap: str = store.snapshot_json()
+    guarded_js_dispose(mut rt, mut engine)
+    snap
+}
+
+pub fn run_pipeline_suite_on<E: JsEngineProvider>(mut engine: E) -> str {
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+
+    let ok_pipe: JsTransformPipeline = js_transform_pipeline_new()
+    ok_pipe.add_stage("normalize", "val * factor")
+    ok_pipe.add_stage("clamp", "clamp(val, 0, 100)")
+    ok_pipe.add_stage("tier", "val >= 80 ? 100 : 40")
+    let tr_ok: JsPipeTrace = js_pipeline_run(ok_pipe, mut rt, mut engine, "45", "{\"factor\":2}")
+
+    let bad_pipe: JsTransformPipeline = js_transform_pipeline_new()
+    bad_pipe.add_stage("normalize", "val * factor")
+    bad_pipe.add_stage("attack", "process.env.SECRET")
+    bad_pipe.add_stage("never_runs", "val + 999")
+    let tr_bad: JsPipeTrace = js_pipeline_run(bad_pipe, mut rt, mut engine, "45", "{\"factor\":2}")
+
+    let out: str = ""
+    out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"mode\":\"pipeline-demo\",\"ok_trace\":")
+    out.push(js_pipe_trace_to_json(tr_ok))
+    out.push(",\"denied_trace\":")
+    out.push(js_pipe_trace_to_json(tr_bad))
+    out.push("}")
+    guarded_js_dispose(mut rt, mut engine)
+    out
+}
+
+pub fn main() -> u8 {
+    let compare: bool = has_flag("--compare-engines")
+    let want_bench: bool = has_flag("--bench")
+    let want_json: bool = has_flag("--json")
+    let mode: str = flag_value("--mode", "")
+
+    if mode == "reactive-bench" {
+        let traces: Vec<ReactiveEvalTrace> = active_engine_reactive_bench()
+        std.sys.Stdio.write_out(reactive_batch_to_json(traces))
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    if mode == "actions-demo" {
+        let outcomes: Vec<JsActionOutcome> = active_engine_actions_demo()
+        std.sys.Stdio.write_out(js_action_outcomes_to_json(outcomes))
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    if mode == "store-demo" {
+        let snap: str = active_engine_store_demo()
+        std.sys.Stdio.write_out(snap)
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    if mode == "pipeline-demo" {
+        let pj: str = active_engine_pipeline_demo()
+        std.sys.Stdio.write_out(pj)
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
+
+    let active: EngineBenchRow = active_engine_benchmark()
+    let rows: Vec<EngineBenchRow> = Vec.new()
+    rows.push(active)
+
+    if compare || want_bench || mode == "html" || mode == "fragment" {
+        if active.engine_id != "ferro-expr-vm" {
+            let vm: FerroExprVm = ferro_expr_vm_new()
+            rows.push(run_demo_suite_on(mut vm))
+        }
+        if active.engine_id != "webview-jit-bridge" {
+            let wv: WebViewJitProvider = webview_jit_provider_new("wkwebview-macos")
+            rows.push(run_demo_suite_on(mut wv))
+        }
+        if active.engine_id != "custom-mock" {
+            let mk: MockCustomEngineProvider = mock_custom_engine_new()
+            rows.push(run_demo_suite_on(mut mk))
+        }
+    }
+
+    if mode == "fragment" {
+        std.sys.Stdio.write_out(render_fragment_html(rows, active))
+        return 0u8
+    }
+
+    if mode == "html" {
+        std.sys.Stdio.write_out(render_html_report(rows, active))
+        return 0u8
+    }
+
+    if want_json {
+        let all_ok: bool = true
+        let out: str = "{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"rows\":1000,\"active_engine\":\""
+        out.push(json_escape_text(active.engine_id))
+        out.push("\",\"engines\":[")
+        let i: u64 = 0u64
+        while i < rows.len() {
+            let r: EngineBenchRow = rows[i]
+            if r.tck_passed != 6u64 || r.tck_failed != 0u64 || r.formula_val != "162" || r.reducer_val != "{\"count\":2}" || r.sandbox_blocked_code != "E_JS_DENIED_API" {
+                all_ok = false
+            }
+            if i > 0u64 { out.push(",") }
+            out.push(row_to_json(r))
+            i = i + 1u64
+        }
+        let ok_s: str = if all_ok { "true" } else { "false" }
+        out.push("],\"ok\":")
+        out.push(ok_s)
+        out.push("}\n")
+        std.sys.Stdio.write_out(out)
+        return if all_ok { 0u8 } else { 1u8 }
+    }
+
+    std.sys.Stdio.write_out("| Engine ID | TCK | Formula (162) | Reducer | Sandbox Blocked | 1,000 Rows (us) | JIT | Heap Limit | Overhead |\n")
+    std.sys.Stdio.write_out("| :--- | :---: | :---: | :---: | :--- | ---: | :---: | :---: | :---: |\n")
+    let i: u64 = 0u64
+    while i < rows.len() {
+        let r: EngineBenchRow = rows[i]
+        let jit_s: str = if r.supports_jit { "Yes" } else { "No" }
+        let heap_s: str = if r.supports_heap_limit { "Yes" } else { "No" }
+        let ov_s: str = if r.zero_binary_overhead { "0 KB" } else { "Ext" }
+        std.sys.Stdio.write_out("| ${r.engine_id} | ${r.tck_passed}/6 | ${r.formula_val} | ${r.reducer_val} | ${r.sandbox_blocked_code} | ${r.batch_1000_us} | ${jit_s} | ${heap_s} | ${ov_s} |\n")
+        i = i + 1u64
+    }
+    0u8
+}

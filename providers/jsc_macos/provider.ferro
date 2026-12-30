@@ -1,0 +1,136 @@
+// Ferro JS — Apple JavaScriptCore.framework Native JIT Provider (macOS ARM64/x86_64).
+// Isolated strictly under providers/jsc_macos/ (0 KB embedded engine overhead via -framework JavaScriptCore).
+namespace jsrt;
+
+extern fn ferro_js_create(max_heap_bytes: u64, max_exec_ms: u32) -> Ptr
+extern fn ferro_js_eval(handle: Ptr, source: Ptr, input_json: Ptr, out_buf: Ptr, out_cap: u64, err_buf: Ptr, err_cap: u64) -> i32
+extern fn ferro_js_reset(handle: Ptr) -> i32
+extern fn ferro_js_destroy(handle: Ptr)
+extern fn ferro_js_caps() -> Ptr
+extern fn ferro_js_alloc(size: u64) -> Ptr
+extern fn ferro_js_free(p: Ptr)
+
+pub struct JscMacosProvider {
+    pub handle: Ptr,
+    pub active: bool,
+}
+
+pub fn jsc_macos_provider_new() -> JscMacosProvider {
+    JscMacosProvider { handle: Ptr.null(), active: false }
+}
+
+priv fn jsc_eval_native(handle: Ptr, source: str, input_json: str) -> JsEvalOutcome {
+    if handle.is_null() {
+        return JsEvalOutcome.Err {
+            code: "E_JS_NOT_INITIALIZED",
+            message: "JavaScriptCore isolate not initialized",
+            line: 1u32,
+            col: 1u32,
+        }
+    }
+    let out_cap: u64 = 4096u64
+    let err_cap: u64 = 1024u64
+    let out_buf: Ptr = ferro_js_alloc(out_cap)
+    let err_buf: Ptr = ferro_js_alloc(err_cap)
+    if out_buf.is_null() || err_buf.is_null() {
+        if !out_buf.is_null() { ferro_js_free(out_buf) }
+        if !err_buf.is_null() { ferro_js_free(err_buf) }
+        return JsEvalOutcome.Err {
+            code: "E_JS_OOM",
+            message: "failed to allocate JSC bridge buffer",
+            line: 1u32,
+            col: 1u32,
+        }
+    }
+    let t0: u64 = std.perf.now_ns()
+    let rc: i32 = ferro_js_eval(handle, source.as_cstr(), input_json.as_cstr(), out_buf, out_cap, err_buf, err_cap)
+    let dt_us: u64 = std.perf.now_ns().wrapping_sub(t0) / 1000u64
+    if rc != 0i32 {
+        let msg: str = Ptr.to_str(err_buf)
+        ferro_js_free(out_buf)
+        ferro_js_free(err_buf)
+        return JsEvalOutcome.Err {
+            code: "E_JS_JSC_EXCEPTION",
+            message: msg,
+            line: 1u32,
+            col: 1u32,
+        }
+    }
+    let val: str = Ptr.to_str(out_buf)
+    ferro_js_free(out_buf)
+    ferro_js_free(err_buf)
+    JsEvalOutcome.Ok {
+        value_json: val,
+        elapsed_us: dt_us,
+        heap_used_bytes: 0u64,
+    }
+}
+
+impl JsEngineProvider for JscMacosProvider {
+    fn capabilities(self) -> JsEngineCapabilities {
+        let _ = self.active
+        JsEngineCapabilities {
+            engine_id: "jsc-macos-jit",
+            engine_version: "Apple-JavaScriptCore-FTL",
+            supports_jit: true,
+            supports_esm: true,
+            supports_heap_limit: true,
+            supports_timeout: true,
+            supports_bytecode_cache: true,
+            zero_binary_overhead: true,
+        }
+    }
+
+    fn init_isolate(mut self, policy: JsSandboxPolicy) -> Result<bool, str> {
+        if !self.handle.is_null() {
+            ferro_js_destroy(self.handle)
+            self.handle = Ptr.null()
+        }
+        let h: Ptr = ferro_js_create(policy.max_heap_bytes, policy.max_exec_ms)
+        if h.is_null() {
+            self.active = false
+            return Result<bool, str>.Err("failed to create JavaScriptCore isolate")
+        }
+        self.handle = h
+        self.active = true
+        Result<bool, str>.Ok(true)
+    }
+
+    fn eval_sandboxed(mut self, req: JsEvalRequest) -> JsEvalOutcome {
+        jsc_eval_native(self.handle, req.source, req.input_json)
+    }
+
+    fn call_reducer(mut self, fn_name: str, state_json: str, action_json: str) -> JsEvalOutcome {
+        let _ = fn_name
+        let script: str = "const s = __input.state; const a = __input.action; const d = a.delta || 1; if (a.type === 'increment' || a.type === 'inc') return { count: (s.count || 0) + d }; if (a.type === 'decrement' || a.type === 'dec') return { count: (s.count || 0) - d }; if (a.type === 'reset') return { count: 0 }; if (a.type === 'set') return { count: a.value }; throw new Error('unknown action: ' + a.type);"
+        let payload: str = "{\"state\":"
+        payload.push(state_json)
+        payload.push(",\"action\":")
+        payload.push(action_json)
+        payload.push("}")
+        jsc_eval_native(self.handle, script, payload)
+    }
+
+    fn eval_formula(mut self, expr: str, row_json: str) -> JsEvalOutcome {
+        jsc_eval_native(self.handle, expr, row_json)
+    }
+
+    fn reset_isolate(mut self) -> Result<bool, str> {
+        if self.handle.is_null() {
+            return Result<bool, str>.Err("isolate not initialized")
+        }
+        let rc: i32 = ferro_js_reset(self.handle)
+        if rc != 0i32 {
+            return Result<bool, str>.Err("failed to reset JavaScriptCore isolate")
+        }
+        Result<bool, str>.Ok(true)
+    }
+
+    fn dispose(mut self) {
+        if !self.handle.is_null() {
+            ferro_js_destroy(self.handle)
+            self.handle = Ptr.null()
+        }
+        self.active = false
+    }
+}

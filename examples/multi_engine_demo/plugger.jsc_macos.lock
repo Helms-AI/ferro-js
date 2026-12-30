@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "jsc-macos-jit",
+  "targets": {
+    "macos-arm64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
+        "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "../../providers/jsc_macos/provider.ferro",
+        "bindings/bind_jsc_macos.ferro"
+      ],
+      "link_flags": ["-framework", "JavaScriptCore", "-L/tmp", "-lferro_jsc_shim"]
+    }
+  }
+}

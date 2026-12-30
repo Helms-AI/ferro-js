@@ -1,0 +1,27 @@
+// Plugger Binding: Pure-Ferro Expression VM (default cross-platform engine).
+namespace jsrt;
+
+pub fn active_engine_benchmark() -> EngineBenchRow {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    run_demo_suite_on(mut vm)
+}
+
+pub fn active_engine_reactive_bench() -> Vec<ReactiveEvalTrace> {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    run_reactive_suite_on(mut vm)
+}
+
+pub fn active_engine_actions_demo() -> Vec<JsActionOutcome> {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    run_actions_suite_on(mut vm)
+}
+
+pub fn active_engine_store_demo() -> str {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    run_store_suite_on(mut vm)
+}
+
+pub fn active_engine_pipeline_demo() -> str {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    run_pipeline_suite_on(mut vm)
+}

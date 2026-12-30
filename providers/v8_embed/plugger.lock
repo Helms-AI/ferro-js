@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "v8-embed",
+  "targets": {
+    "macos-arm64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["046ab9505dd4de7b99b5ea932700a4c400e453ebbf6c69da42dcdc9a800c7ebf"],
+      "link_flags": ["-L/tmp", "-lferro_v8_shim", "-lv8_monolith"]
+    },
+    "linux-x86_64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["046ab9505dd4de7b99b5ea932700a4c400e453ebbf6c69da42dcdc9a800c7ebf"],
+      "link_flags": ["-L/tmp", "-lferro_v8_shim", "-lv8_monolith"]
+    },
+    "windows-x86_64": {
+      "sources": ["provider.ferro"],
+      "sha256": ["046ab9505dd4de7b99b5ea932700a4c400e453ebbf6c69da42dcdc9a800c7ebf"],
+      "link_flags": ["-L/tmp", "-lferro_v8_shim", "-lv8_monolith"]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "contract": "@ferro/js-runtime@1",
+  "provider": "ferro-expr-vm",
+  "targets": {
+    "macos-arm64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
+        "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "bindings/bind_expr_vm.ferro"
+      ],
+      "link_flags": []
+    },
+    "linux-x86_64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
+        "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "bindings/bind_expr_vm.ferro"
+      ],
+      "link_flags": []
+    },
+    "windows-x86_64": {
+      "sources": [
+        "../../src/js/version.ferro",
+        "../../src/js/contract.ferro",
+        "../../src/js/runtime.ferro",
+        "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
+        "../../src/js/actions.ferro",
+        "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
+        "../../src/js/providers_builtin.ferro",
+        "bindings/bind_expr_vm.ferro"
+      ],
+      "link_flags": []
+    }
+  }
+}

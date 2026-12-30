@@ -1,0 +1,84 @@
+// Ferro JS — Drop-In Custom JS Engine Provider Skeleton (~50 lines).
+// Bind to QuickJS-NG, V8, Hermes, Boa, or Deno Core via ferro_js_abi.h + plugger.lock.
+namespace jsrt;
+
+extern fn ferro_js_create(max_heap_bytes: u64, max_exec_ms: u32) -> Ptr
+extern fn ferro_js_eval(handle: Ptr, source: Ptr, input_json: Ptr, out_buf: Ptr, out_cap: u64, err_buf: Ptr, err_cap: u64) -> i32
+extern fn ferro_js_reset(handle: Ptr) -> i32
+extern fn ferro_js_destroy(handle: Ptr)
+extern fn ferro_js_alloc(size: u64) -> Ptr
+extern fn ferro_js_free(p: Ptr)
+
+pub struct CustomNativeJsProvider {
+    pub handle: Ptr,
+    pub engine_id: str,
+    pub engine_version: str,
+}
+
+pub fn custom_native_js_new(engine_id: str, engine_version: str) -> CustomNativeJsProvider {
+    CustomNativeJsProvider { handle: Ptr.null(), engine_id: engine_id, engine_version: engine_version }
+}
+
+impl JsEngineProvider for CustomNativeJsProvider {
+    fn capabilities(self) -> JsEngineCapabilities {
+        JsEngineCapabilities {
+            engine_id: self.engine_id,
+            engine_version: self.engine_version,
+            supports_jit: true,
+            supports_esm: true,
+            supports_heap_limit: true,
+            supports_timeout: true,
+            supports_bytecode_cache: false,
+            zero_binary_overhead: false,
+        }
+    }
+
+    fn init_isolate(mut self, policy: JsSandboxPolicy) -> Result<bool, str> {
+        let h: Ptr = ferro_js_create(policy.max_heap_bytes, policy.max_exec_ms)
+        if h.is_null() { return Result<bool, str>.Err("failed to init custom engine") }
+        self.handle = h
+        Result<bool, str>.Ok(true)
+    }
+
+    fn eval_sandboxed(mut self, req: JsEvalRequest) -> JsEvalOutcome {
+        if self.handle.is_null() {
+            return JsEvalOutcome.Err { code: "E_JS_NOT_INITIALIZED", message: "isolate not initialized", line: 1u32, col: 1u32 }
+        }
+        let out_buf: Ptr = ferro_js_alloc(4096u64)
+        let err_buf: Ptr = ferro_js_alloc(1024u64)
+        let t0: u64 = std.perf.now_ns()
+        let rc: i32 = ferro_js_eval(self.handle, req.source.as_cstr(), req.input_json.as_cstr(), out_buf, 4096u64, err_buf, 1024u64)
+        let dt_us: u64 = std.perf.now_ns().wrapping_sub(t0) / 1000u64
+        if rc != 0i32 {
+            let msg: str = Ptr.to_str(err_buf)
+            ferro_js_free(out_buf); ferro_js_free(err_buf)
+            return JsEvalOutcome.Err { code: "E_JS_ENGINE_ERR", message: msg, line: 1u32, col: 1u32 }
+        }
+        let val: str = Ptr.to_str(out_buf)
+        ferro_js_free(out_buf); ferro_js_free(err_buf)
+        JsEvalOutcome.Ok { value_json: val, elapsed_us: dt_us, heap_used_bytes: 0u64 }
+    }
+
+    fn call_reducer(mut self, fn_name: str, state_json: str, action_json: str) -> JsEvalOutcome {
+        let _ = fn_name
+        let payload: str = "{\"state\":"; payload.push(state_json); payload.push(",\"action\":"); payload.push(action_json); payload.push("}")
+        self.eval_sandboxed(JsEvalRequest {
+            corr_id: "reducer",
+            module_id: "mvu",
+            source: "const s = __input.state; const a = __input.action; return a.type === 'increment' ? { count: s.count + 1 } : s;",
+            input_json: payload,
+        })
+    }
+
+    fn eval_formula(mut self, expr: str, row_json: str) -> JsEvalOutcome {
+        self.eval_sandboxed(JsEvalRequest { corr_id: "formula", module_id: "grid", source: expr, input_json: row_json })
+    }
+
+    fn reset_isolate(mut self) -> Result<bool, str> {
+        if ferro_js_reset(self.handle) == 0i32 { Result<bool, str>.Ok(true) } else { Result<bool, str>.Err("reset failed") }
+    }
+
+    fn dispose(mut self) {
+        if !self.handle.is_null() { ferro_js_destroy(self.handle); self.handle = Ptr.null() }
+    }
+}
