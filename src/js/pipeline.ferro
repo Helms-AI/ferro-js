@@ -1,0 +1,163 @@
+// Ferro JS — Multi-Stage Guarded Transform Pipeline (Zero-Vtable, Fail-Closed Short-Circuit).
+namespace jsrt;
+
+pub struct JsPipeStage {
+    pub name: str,
+    pub expr: str,
+}
+
+pub struct JsPipeStageResult {
+    pub stage: str,
+    pub input_val: str,
+    pub output_val: str,
+    pub elapsed_ns: u64,
+    pub denied: bool,
+    pub error_code: str,
+}
+
+pub struct JsPipeTrace {
+    pub engine_id: str,
+    pub final_value: str,
+    pub stages: Vec<JsPipeStageResult>,
+    pub ok: bool,
+}
+
+pub struct JsTransformPipeline {
+    pub stages: Vec<JsPipeStage>,
+}
+
+pub fn js_transform_pipeline_new() -> JsTransformPipeline {
+    let v: Vec<JsPipeStage> = Vec.new()
+    JsTransformPipeline { stages: v }
+}
+
+impl JsTransformPipeline {
+    pub fn add_stage(mut self, name: str, expr: str) {
+        self.stages.push(JsPipeStage { name: name, expr: expr })
+    }
+
+    pub fn len(self) -> u64 {
+        self.stages.len()
+    }
+}
+
+priv fn merge_pipe_val_vars_json(val_str: str, extra_vars_json: str) -> str {
+    let out: str = ""
+    out.push("{\"val\":")
+    out.push(val_str)
+    let n: u64 = extra_vars_json.len()
+    let open_pos: u64 = n
+    let close_pos: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        let c: u8 = extra_vars_json.byte(i)
+        if c == 123u8 && open_pos == n { open_pos = i }
+        if c == 125u8 { close_pos = i }
+        i = i + 1u64
+    }
+    if open_pos < n && close_pos > open_pos + 1u64 {
+        let has_field: bool = false
+        let j: u64 = open_pos + 1u64
+        while j < close_pos {
+            let b: u8 = extra_vars_json.byte(j)
+            if b != 32u8 && b != 9u8 && b != 10u8 && b != 13u8 {
+                has_field = true
+                break
+            }
+            j = j + 1u64
+        }
+        if has_field {
+            out.push(",")
+            let k: u64 = open_pos + 1u64
+            while k < close_pos {
+                out.push_byte(extra_vars_json.byte(k))
+                k = k + 1u64
+            }
+        }
+    }
+    out.push("}")
+    out
+}
+
+pub fn js_pipeline_run<E: JsEngineProvider>(pipe: JsTransformPipeline, mut rt: GuardedJsRuntime, mut engine: E, initial_val: str, extra_vars_json: str) -> JsPipeTrace {
+    let caps: JsEngineCapabilities = engine.capabilities()
+    let results: Vec<JsPipeStageResult> = Vec.with_capacity<JsPipeStageResult>(pipe.stages.len())
+    let cur_val: str = initial_val
+    let i: u64 = 0u64
+    while i < pipe.stages.len() {
+        let st: JsPipeStage = pipe.stages[i]
+        let merged: str = merge_pipe_val_vars_json(cur_val, extra_vars_json)
+        let t0: u64 = std.perf.now_ns()
+        let out: JsEvalOutcome = guarded_js_eval_formula(mut rt, mut engine, st.name, st.expr, merged)
+        let dt_ns: u64 = std.perf.now_ns().wrapping_sub(t0)
+        if !out.is_ok() {
+            let code: str = out.err_code()
+            let is_denied: bool = code == "E_JS_DENIED_API" || code == "E_JS_EMPTY_SOURCE" || code == "E_JS_SCRIPT_TOO_LARGE"
+            results.push(JsPipeStageResult {
+                stage: st.name,
+                input_val: cur_val,
+                output_val: "",
+                elapsed_ns: dt_ns,
+                denied: is_denied,
+                error_code: code,
+            })
+            return JsPipeTrace {
+                engine_id: caps.engine_id,
+                final_value: "",
+                stages: results,
+                ok: false,
+            }
+        }
+        let next_val: str = out.value_or("")
+        results.push(JsPipeStageResult {
+            stage: st.name,
+            input_val: cur_val,
+            output_val: next_val,
+            elapsed_ns: dt_ns,
+            denied: false,
+            error_code: "",
+        })
+        cur_val = next_val
+        i = i + 1u64
+    }
+    JsPipeTrace {
+        engine_id: caps.engine_id,
+        final_value: cur_val,
+        stages: results,
+        ok: true,
+    }
+}
+
+pub fn js_pipe_trace_to_json(trace: JsPipeTrace) -> str {
+    let ok_s: str = if trace.ok { "true" } else { "false" }
+    let out: str = ""
+    out.push("{\"schema_version\":1,\"contract\":\"@ferro/js-runtime@1\",\"engine_id\":\"")
+    out.push(json_escape_text(trace.engine_id))
+    out.push("\",\"ok\":")
+    out.push(ok_s)
+    out.push(",\"final_value\":\"")
+    out.push(json_escape_text(trace.final_value))
+    out.push("\",\"stages\":[")
+    let i: u64 = 0u64
+    while i < trace.stages.len() {
+        let s: JsPipeStageResult = trace.stages[i]
+        let den_s: str = if s.denied { "true" } else { "false" }
+        if i > 0u64 { out.push(",") }
+        out.push("{\"stage\":\"")
+        out.push(json_escape_text(s.stage))
+        out.push("\",\"input_val\":\"")
+        out.push(json_escape_text(s.input_val))
+        out.push("\",\"output_val\":\"")
+        out.push(json_escape_text(s.output_val))
+        out.push("\",\"elapsed_ns\":")
+        out.push_u64(s.elapsed_ns)
+        out.push(",\"denied\":")
+        out.push(den_s)
+        out.push(",\"error_code\":\"")
+        out.push(json_escape_text(s.error_code))
+        out.push("\"}")
+        i = i + 1u64
+    }
+    out.push("]}")
+    out
+}

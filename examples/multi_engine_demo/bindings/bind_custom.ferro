@@ -20,3 +20,8 @@ pub fn active_engine_store_demo() -> str {
     let custom: MockCustomEngineProvider = mock_custom_engine_new()
     run_store_suite_on(mut custom)
 }
+
+pub fn active_engine_pipeline_demo() -> str {
+    let custom: MockCustomEngineProvider = mock_custom_engine_new()
+    run_pipeline_suite_on(mut custom)
+}

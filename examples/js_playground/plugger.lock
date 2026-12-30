@@ -11,6 +11,7 @@
         "../../src/js/reactive.ferro",
         "../../src/js/actions.ferro",
         "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
         "../../src/js/providers_builtin.ferro"
       ],
       "link_flags": []
@@ -24,6 +25,7 @@
         "../../src/js/reactive.ferro",
         "../../src/js/actions.ferro",
         "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
         "../../src/js/providers_builtin.ferro"
       ],
       "link_flags": []
@@ -37,6 +39,7 @@
         "../../src/js/reactive.ferro",
         "../../src/js/actions.ferro",
         "../../src/js/store.ferro",
+        "../../src/js/pipeline.ferro",
         "../../src/js/providers_builtin.ferro"
       ],
       "link_flags": []

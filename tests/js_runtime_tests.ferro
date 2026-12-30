@@ -567,3 +567,78 @@ test "js_15_timetravel_store_perf_under_3us" {
     assert med_ns < ceiling_ns
     guarded_js_dispose(mut rt, mut vm)
 }
+
+test "js_16_transform_pipeline_3stage_and_fail_closed_short_circuit" {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+
+    // 1. Happy path: 3-stage transform raw(45) -> normalize(90) -> clamp(90) -> tier(100)
+    let pipe: JsTransformPipeline = js_transform_pipeline_new()
+    pipe.add_stage("normalize", "val * factor")
+    pipe.add_stage("clamp", "clamp(val, 0, 100)")
+    pipe.add_stage("tier", "val >= 80 ? 100 : 40")
+    assert pipe.len() == 3u64
+
+    let tr_ok: JsPipeTrace = js_pipeline_run(pipe, mut rt, mut vm, "45", "{\"factor\":2}")
+    assert tr_ok.ok
+    assert tr_ok.engine_id == "ferro-expr-vm"
+    assert tr_ok.final_value == "100"
+    assert tr_ok.stages.len() == 3u64
+    assert tr_ok.stages[0u64].output_val == "90"
+    assert tr_ok.stages[1u64].output_val == "90"
+    assert tr_ok.stages[2u64].output_val == "100"
+
+    let j_ok: str = js_pipe_trace_to_json(tr_ok)
+    assert contains_text(j_ok, "\"schema_version\":1")
+    assert contains_text(j_ok, "\"final_value\":\"100\"")
+    assert contains_text(j_ok, "\"ok\":true")
+
+    // 2. Adversarial fail-closed short-circuit: stage 2 denied -> stage 3 MUST NOT run
+    let bad_pipe: JsTransformPipeline = js_transform_pipeline_new()
+    bad_pipe.add_stage("normalize", "val * factor")
+    bad_pipe.add_stage("attack", "process.env.SECRET")
+    bad_pipe.add_stage("never_runs", "val + 999")
+
+    let dl_before: u64 = rt.dead_letters.len()
+    let tr_bad: JsPipeTrace = js_pipeline_run(bad_pipe, mut rt, mut vm, "45", "{\"factor\":2}")
+    assert !tr_bad.ok
+    assert tr_bad.final_value == ""
+    assert tr_bad.stages.len() == 2u64
+    assert !tr_bad.stages[0u64].denied && tr_bad.stages[0u64].output_val == "90"
+    assert tr_bad.stages[1u64].denied && tr_bad.stages[1u64].error_code == "E_JS_DENIED_API"
+    assert rt.dead_letters.len() == dl_before + 1u64
+
+    guarded_js_dispose(mut rt, mut vm)
+}
+
+test "js_17_transform_pipeline_3stage_perf_under_4us" {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+    let pipe: JsTransformPipeline = js_transform_pipeline_new()
+    pipe.add_stage("normalize", "val * factor")
+    pipe.add_stage("clamp", "clamp(val, 0, 100)")
+    pipe.add_stage("tier", "val >= 80 ? 100 : 40")
+
+    let w: u64 = 0u64
+    while w < 16u64 {
+        let _ = js_pipeline_run(pipe, mut rt, mut vm, "45", "{\"factor\":2}")
+        w = w + 1u64
+    }
+
+    let samples: Vec<u64> = Vec.with_capacity<u64>(201u64)
+    let i: u64 = 0u64
+    while i < 201u64 {
+        let t0: u64 = std.perf.now_ns()
+        let tr: JsPipeTrace = js_pipeline_run(pipe, mut rt, mut vm, "45", "{\"factor\":2}")
+        let dt: u64 = std.perf.now_ns().wrapping_sub(t0)
+        assert tr.ok && tr.final_value == "100"
+        samples.push(dt)
+        i = i + 1u64
+    }
+    let med_ns: u64 = median_u64(mut samples)
+    std.sys.Stdio.write_out("  [perf] js_17 ferro_expr_vm 3-stage pipeline median: ${med_ns} ns\n")
+    let ci_env: str = std.sys.Env.var("CI")
+    let ceiling_ns: u64 = if ci_env.len() > 0u64 { 15000u64 } else { 4000u64 }
+    assert med_ns < ceiling_ns
+    guarded_js_dispose(mut rt, mut vm)
+}
