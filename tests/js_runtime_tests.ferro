@@ -301,4 +301,86 @@ test "js_08_playground_fragment_hooks_and_zero_script" {
     assert !contains_text(frag, "var(--ui-ok,")
     assert !contains_text(frag, "var(--ui-radius,")
     assert !contains_text(frag, "var(--ui-font,")
+    assert contains_text(frag, ".fj-table td.fj-ok")
+    assert contains_text(frag, ".fj-table td.fj-danger-num")
+}
+
+test "js_09_reactive_expr_ternary_clamp_and_sandbox_denial" {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+
+    let specs: Vec<ReactiveBindingSpec> = Vec.new()
+    specs.push(ReactiveBindingSpec {
+        channel: "sla.score",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : min(score, 50)",
+        vars_json: "{\"score\":85,\"bonus\":25}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "sla.fallback",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : max(score, 40)",
+        vars_json: "{\"score\":30,\"bonus\":10}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "ui.radius",
+        expr: "clamp(raw_radius, 2, 14)",
+        vars_json: "{\"raw_radius\":24}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "adv.fetch",
+        expr: "fetch('https://evil.example')",
+        vars_json: "{}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "adv.env",
+        expr: "process.env.SECRET",
+        vars_json: "{}",
+    })
+
+    let traces: Vec<ReactiveEvalTrace> = eval_reactive_batch(mut rt, mut vm, specs)
+    assert traces.len() == 5u64
+    assert !traces[0u64].denied && traces[0u64].result == "100"
+    assert !traces[1u64].denied && traces[1u64].result == "40"
+    assert !traces[2u64].denied && traces[2u64].result == "14"
+    assert traces[3u64].denied && traces[3u64].error_code == "E_JS_DENIED_API"
+    assert traces[4u64].denied && traces[4u64].error_code == "E_JS_DENIED_API"
+    assert rt.dead_letters.len() == 2u64
+
+    let json: str = reactive_batch_to_json(traces)
+    assert contains_text(json, "\"schema_version\":1")
+    assert contains_text(json, "\"channel\":\"sla.score\"")
+    assert contains_text(json, "\"result\":\"100\"")
+    assert contains_text(json, "\"error_code\":\"E_JS_DENIED_API\"")
+
+    guarded_js_dispose(mut rt, mut vm)
+}
+
+test "js_10_reactive_ternary_perf_under_2us" {
+    let vm: FerroExprVm = ferro_expr_vm_new()
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut vm, js_sandbox_policy_strict())
+    let spec: ReactiveBindingSpec = ReactiveBindingSpec {
+        channel: "perf.ternary",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : min(score, 50)",
+        vars_json: "{\"score\":85,\"bonus\":25}",
+    }
+
+    let w: u64 = 0u64
+    while w < 16u64 {
+        let _ = eval_reactive_binding(mut rt, mut vm, spec)
+        w = w + 1u64
+    }
+
+    let samples: Vec<u64> = Vec.with_capacity<u64>(201u64)
+    let i: u64 = 0u64
+    while i < 201u64 {
+        let tr: ReactiveEvalTrace = eval_reactive_binding(mut rt, mut vm, spec)
+        assert !tr.denied && tr.result == "100"
+        samples.push(tr.elapsed_ns)
+        i = i + 1u64
+    }
+    let med_ns: u64 = median_u64(mut samples)
+    std.sys.Stdio.write_out("  [perf] js_10 ferro_expr_vm reactive ternary median: ${med_ns} ns\n")
+    let ci_env: str = std.sys.Env.var("CI")
+    let ceiling_ns: u64 = if ci_env.len() > 0u64 { 10000u64 } else { 2000u64 }
+    assert med_ns < ceiling_ns
+    guarded_js_dispose(mut rt, mut vm)
 }

@@ -35,7 +35,11 @@ static int qjs_install_builtins(JSContext *ctx) {
         "function MAX() { return Math.max.apply(null, arguments); }\n"
         "function ROUND(x) { return Math.round(x); }\n"
         "function ABS(x) { return Math.abs(x); }\n"
-        "function IF(c, a, b) { return c ? a : b; }\n";
+        "function IF(c, a, b) { return c ? a : b; }\n"
+        "function min() { return Math.min.apply(null, arguments); }\n"
+        "function max() { return Math.max.apply(null, arguments); }\n"
+        "function clamp(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }\n"
+        "function CLAMP(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }\n";
     JSValue val = JS_Eval(ctx, prelude, strlen(prelude), "<prelude>", JS_EVAL_TYPE_GLOBAL);
     int is_err = JS_IsException(val);
     JS_FreeValue(ctx, val);

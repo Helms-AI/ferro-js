@@ -54,7 +54,11 @@ static int install_builtins(JSGlobalContextRef ctx) {
         "function MAX() { return Math.max.apply(null, arguments); }\n"
         "function ROUND(x) { return Math.round(x); }\n"
         "function ABS(x) { return Math.abs(x); }\n"
-        "function IF(c, a, b) { return c ? a : b; }\n";
+        "function IF(c, a, b) { return c ? a : b; }\n"
+        "function min() { return Math.min.apply(null, arguments); }\n"
+        "function max() { return Math.max.apply(null, arguments); }\n"
+        "function clamp(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }\n"
+        "function CLAMP(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }\n";
     JSStringRef script = JSStringCreateWithUTF8CString(prelude);
     JSValueRef exc = NULL;
     JSEvaluateScript(ctx, script, NULL, NULL, 1, &exc);

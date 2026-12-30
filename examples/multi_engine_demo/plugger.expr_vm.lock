@@ -9,6 +9,7 @@
         "../../src/js/contract.ferro",
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
         "../../src/js/providers_builtin.ferro",
         "bindings/bind_expr_vm.ferro"
       ],
@@ -20,6 +21,7 @@
         "../../src/js/contract.ferro",
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
         "../../src/js/providers_builtin.ferro",
         "bindings/bind_expr_vm.ferro"
       ],
@@ -31,6 +33,7 @@
         "../../src/js/contract.ferro",
         "../../src/js/runtime.ferro",
         "../../src/js/tck.ferro",
+        "../../src/js/reactive.ferro",
         "../../src/js/providers_builtin.ferro",
         "bindings/bind_expr_vm.ferro"
       ],

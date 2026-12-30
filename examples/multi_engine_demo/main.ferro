@@ -182,11 +182,50 @@ priv fn render_html_report(rows: Vec<EngineBenchRow>, active: EngineBenchRow) ->
     html
 }
 
+pub fn demo_reactive_specs() -> Vec<ReactiveBindingSpec> {
+    let specs: Vec<ReactiveBindingSpec> = Vec.new()
+    specs.push(ReactiveBindingSpec {
+        channel: "sla.score",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : min(score, 50)",
+        vars_json: "{\"score\":85,\"bonus\":25}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "sla.fallback",
+        expr: "score >= 80 ? clamp(score + bonus, 0, 100) : max(score, 40)",
+        vars_json: "{\"score\":30,\"bonus\":10}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "ui.radius",
+        expr: "clamp(raw_radius, 2, 14)",
+        vars_json: "{\"raw_radius\":24}",
+    })
+    specs.push(ReactiveBindingSpec {
+        channel: "adv.env",
+        expr: "process.env.SECRET",
+        vars_json: "{}",
+    })
+    specs
+}
+
+pub fn run_reactive_suite_on<E: JsEngineProvider>(mut engine: E) -> Vec<ReactiveEvalTrace> {
+    let rt: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let traces: Vec<ReactiveEvalTrace> = eval_reactive_batch(mut rt, mut engine, demo_reactive_specs())
+    guarded_js_dispose(mut rt, mut engine)
+    traces
+}
+
 pub fn main() -> u8 {
     let compare: bool = has_flag("--compare-engines")
     let want_bench: bool = has_flag("--bench")
     let want_json: bool = has_flag("--json")
     let mode: str = flag_value("--mode", "")
+
+    if mode == "reactive-bench" {
+        let traces: Vec<ReactiveEvalTrace> = active_engine_reactive_bench()
+        std.sys.Stdio.write_out(reactive_batch_to_json(traces))
+        std.sys.Stdio.write_out("\n")
+        return 0u8
+    }
 
     let active: EngineBenchRow = active_engine_benchmark()
     let rows: Vec<EngineBenchRow> = Vec.new()
