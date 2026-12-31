@@ -12,8 +12,17 @@ permissions:
 
 jobs:
   ferro:
-    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-ci-lib.yml@v1.0.1
+    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-ci-lib.yml@v1.4.0
     with:
-      ferro-version: "0.2.0"
+      ferro-version: "0.5.2"
+      workflows-ref: v1.4.0
       version-file: src/js/version.ferro
       pure-ferro-dirs: src tests
+  backmerge:
+    needs: [ferro]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: Helms-AI/ferro-workflows/.github/workflows/ferro-backmerge-develop.yml@v1.4.0
+    secrets: inherit
