@@ -9,8 +9,6 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/images/machine.avif" type="image/avif" media="(min-width: 601px)" />
-    <link rel="preload" as="image" href="/images/machine-tall.avif" type="image/avif" media="(max-width: 600px)" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
@@ -21,36 +19,34 @@
     </header>
     <main id="main">
       <section class="hero" aria-labelledby="title">
-        <div class="top">
-          <div class="words">
-            <h1 id="title">Formula in. Answer out.</h1>
-            <p>Ferro JS runs the formulas and scripts people type into your app. This is the real engine: give it one.</p>
+        <div class="words">
+          <h1 id="title">Formula in.<br />Answer out.</h1>
+          <p>Ferro JS runs the formulas and scripts people type into your app. This is the real engine: give it one.</p>
+          <div class="tries" role="group" aria-label="Formulas to try">
+            <button type="button" data-try="qty > 3 ? 9 : 12">qty &gt; 3 ? 9 : 12</button>
+            <button type="button" data-try="ROUND(qty * 1.2)">ROUND(qty * 1.2)</button>
+            <button type="button" data-try="fetch(price)">fetch(price)</button>
+            <button type="button" data-try="qty * ">qty *</button>
           </div>
-          <form class="feed" novalidate>
-            <div class="line">
-              <div class="field wide"><label for="formula">Formula</label><input id="formula" value="qty * price" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
-              <div class="field"><label for="qty">qty</label><input id="qty" type="number" step="any" value="4" /></div>
-              <div class="field"><label for="price">price</label><input id="price" type="number" step="any" value="2.5" /></div>
-              <button class="button" type="submit">Run</button>
-            </div>
-            <div class="tries" role="group" aria-label="Formulas to try">
-              <button type="button" data-try="qty > 3 ? 9 : 12">qty &gt; 3 ? 9 : 12</button>
-              <button type="button" data-try="ROUND(qty * 1.2)">ROUND(qty * 1.2)</button>
-              <button type="button" data-try="fetch(price)">fetch(price)</button>
-              <button type="button" data-try="qty * ">qty *</button>
-            </div>
-            <p class="result" role="status">Loading the engine.</p>
-          </form>
         </div>
-        <div class="machine" data-at="out">
-          <picture><source media="(max-width: 600px)" srcset="/images/machine-tall.avif" width="999" height="1776" /><img src="/images/machine.avif" width="1664" height="820" alt="A steel machine cut open from side to side. A channel runs through its middle, from a funnel, past a barred gate with a tray below it, between two gears, to an outlet." /></picture>
-          <span class="ingot" aria-hidden="true">10</span>
-          <img class="gear first" src="/images/gear.webp" width="656" height="656" alt="" /><img class="gear second" src="/images/gear.webp" width="656" height="656" alt="" />
+        <div class="checkpoint" data-at="ready">
+          <picture class="ready"><source media="(max-aspect-ratio: 1/1)" srcset="/images/tall-ready.avif" type="image/avif" width="900" height="1600" /><img src="/images/wide-ready.avif" width="1920" height="1080" alt="A small worker stands at a barred gate on a conveyor belt, one hand on the lever. A glass plate waits on the left, a machine with a screen stands on the right. The worker’s head is the Ferro JS mark." fetchpriority="high" /></picture>
+          <picture class="pass"><source media="(max-aspect-ratio: 1/1)" srcset="/images/tall-pass.avif" type="image/avif" width="900" height="1600" /><img src="/images/wide-pass.avif" width="1920" height="1080" alt="" /></picture>
+          <picture class="stop"><source media="(max-aspect-ratio: 1/1)" srcset="/images/tall-stop.avif" type="image/avif" width="900" height="1600" /><img src="/images/wide-stop.avif" width="1920" height="1080" alt="" /></picture>
+          <picture class="fault"><source media="(max-aspect-ratio: 1/1)" srcset="/images/tall-fault.avif" type="image/avif" width="900" height="1600" /><img src="/images/wide-fault.avif" width="1920" height="1080" alt="" /></picture>
+          <form class="feed" novalidate>
+            <div class="field wide"><label for="formula">Formula</label><input id="formula" value="qty * price" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
+            <div class="field"><label for="qty">qty</label><input id="qty" type="number" step="any" value="4" /></div>
+            <div class="field"><label for="price">price</label><input id="price" type="number" step="any" value="2.5" /></div>
+            <button class="button" type="submit">Run</button>
+          </form>
+          <p class="plate" aria-hidden="true">qty * price</p>
+          <p class="result" role="status"><span>Loading the engine.</span></p>
         </div>
       </section>
 
       <section class="gate" id="gate" aria-labelledby="gate-title">
-        <picture><source media="(max-width: 820px)" srcset="/images/gate-tall.avif" /><img src="/images/gate.avif" width="1664" height="936" alt="Five hot steel billets lie in a tray in front of a barred gate. None of them went through." loading="lazy" /></picture>
+        <picture><img src="/images/refused.avif" width="1500" height="1000" alt="The worker stands with crossed arms in front of the closed gate. Refused glass plates with red edges lie at its feet." loading="lazy" /></picture>
         <div class="words">
           <h2 id="gate-title">Nine things stop at the gate</h2>
           <p>The gate reads every script before an engine does. If it finds one of these, it refuses the script and logs why.</p>
@@ -62,7 +58,7 @@
       <section class="engines" id="engines" aria-labelledby="engines-title">
         <div class="head"><h2 id="engines-title">Change the engine, keep your code</h2><p>One line picks the engine. The gate, the log and every call after it stay the same.</p></div>
         <div class="bench" data-engine="built-in">
-          <div class="bay"><img src="/images/bay.avif" width="600" height="820" alt="" loading="lazy" /><img class="gear first" src="/images/gear.webp" width="656" height="656" alt="" loading="lazy" /><img class="gear second" src="/images/gear.webp" width="656" height="656" alt="" loading="lazy" /><img class="turbine" src="/images/turbine.avif" width="600" height="820" alt="" loading="lazy" /></div>
+          <div class="bay"><img class="gears" src="/images/engine-gears.avif" width="1400" height="933" alt="The worker slides an engine block with two gears into a machine." loading="lazy" /><img class="turbine" src="/images/engine-turbine.avif" width="1400" height="933" alt="" loading="lazy" /></div>
           <div class="side">
             <fieldset class="pick"><legend>Engine</legend><label><input type="radio" name="engine" value="built-in" checked /><span>Built in</span></label><label><input type="radio" name="engine" value="apple" /><span>Apple’s JavaScript</span></label></fieldset>
             <pre tabindex="0" aria-label="The line that picks the engine"><code><mark data-line>let engine: FerroExprVm = ferro_expr_vm_new()</mark>

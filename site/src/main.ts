@@ -12,6 +12,6 @@ startMotion();
 startCopy();
 startEngines();
 loadEngine().then(startMachine, () => {
-  const result = document.querySelector('.result');
+  const result = document.querySelector('.result span');
   if (result) result.textContent = 'The engine didn’t load. Reload the page to try again.';
 });
