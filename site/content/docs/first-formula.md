@@ -30,7 +30,7 @@ ferro run .
 
 It prints `10`. The tool on the front page runs the same formula in the same engine:
 
-<img src="../../shots/answer.avif" width="1440" height="900" alt="The formula tool on the front page. The formula is qty * price, with qty 4 and price 2.5. The answer, 10, sits at the outlet of the machine." loading="lazy">
+<img src="../../shots/answer.avif" width="1440" height="900" alt="The formula tool on the front page. The formula is qty * price, with qty 4 and price 2.5. The gate is open, and the machine’s screen shows the answer, 10." loading="lazy">
 
 ## What each part does
 

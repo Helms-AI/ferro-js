@@ -59,7 +59,7 @@ section > * { max-width: var(--wide); margin-inline: auto; }
   .hero { min-height: calc(56.25vw + 125px); } .checkpoint { bottom: 112px; }
   .feed { left: max(3vw, 20px); right: max(3vw, 20px); top: 100%; width: auto; height: 112px; grid-template-columns: minmax(0, 1fr) 110px 110px 120px; gap: 12px; } .feed .wide { grid-column: auto; }
   .plate { position: absolute; left: 4%; top: 52%; width: 21.5%; height: 25%; display: grid; place-content: center; text-align: center; font: 600 1.125rem/1.4 var(--font-mono); overflow-wrap: anywhere; }
-  .hero .words { top: 20px; } .hero .words p { font-size: 1.0625rem; } h1 { font-size: 2.6rem; } .hero .tries { max-width: 36vw; } .result { font-size: 1rem; }
+  .hero .words { top: 16px; width: 44vw; gap: 8px; } .hero .words p { max-width: none; font-size: 1.0625rem; } h1 { font-size: 2.3rem; } .hero .tries { max-width: 36vw; } .result { font-size: 1rem; }
 }
 @media (max-aspect-ratio: 1/1) {
   .hero { display: grid; } .hero .tries { max-width: none; } .hero .words { position: relative; top: auto; left: auto; width: auto; padding: 28px 20px 0; }

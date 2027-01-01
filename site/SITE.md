@@ -9,7 +9,7 @@
 
 - `public/favicon.svg`: the Ferro JS mark, from the brand area in Ferro Designer (`ferro-js-light`, `ferro-js-dark`).
 - `src/engine.ts` and `public/wasm/formula.wasm`: the real gate and built-in engine, compiled from `ferro/formula.ferro`. `content/docs/browser.md` says how to build it.
-- `src/machine.ts`: runs a formula and moves the ingot. The places in the machine are in `src/site.css`, in percent of its width.
+- `src/machine.ts`: runs a formula and picks one of four scenes: ready, pass, stop or fault. The form and the answer lie on the blank glass in the picture. Their places are in `src/site.css`, in percent of the scene.
 - `src/engines.ts`: answers recorded from both engines with Ferro JS 0.4.0. Record them again for a new version.
 
 ## Before you start

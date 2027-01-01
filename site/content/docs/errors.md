@@ -4,9 +4,9 @@ An error never stops your program. You get a code, a message and a place in the 
 
 ## Refused at the gate
 
-The engine never sees these scripts. On the front page, they land in the tray under the gate:
+The engine never sees these scripts. On the front page, the worker keeps the gate shut and the lamps turn red:
 
-<img src="../../shots/refused.avif" width="1440" height="900" alt="The formula tool after fetch(price). The message says it was refused at the gate, and the formula lies in the tray below." loading="lazy">
+<img src="../../shots/refused.avif" width="1440" height="900" alt="The formula tool after fetch(price). The gate is closed and lit red, the worker holds up a hand, and the screen says Refused." loading="lazy">
 
 | Code | Cause | What to do |
 |---|---|---|
