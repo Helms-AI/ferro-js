@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ferro JS: run formulas and scripts inside a Ferro app</title>
+    <meta name="application-name" content="Ferro JS" />
+    <meta name="description" content="Ferro JS runs formulas and JavaScript inside Ferro apps. Each script passes a guard first, and you can change the engine without changing your code." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/images/machine.avif" type="image/avif" media="(min-width: 601px)" />
+    <link rel="preload" as="image" href="/images/machine-tall.avif" type="image/avif" media="(max-width: 600px)" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar">
+      <a class="name" href="#main"><svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M6 6H58V22H44L38 16H26L20 22H6ZM6 42H20L26 48H38L44 42H58V58H6Z"/><path fill="var(--color-accent)" d="M6 26H54L60 32L54 38H6Z"/></svg>Ferro JS</a>
+      <nav aria-label="Page"><a href="#engines">Engines</a><a href="#formulas">Formulas</a><a href="docs/install/">Docs</a></nav>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="title">
+        <div class="top">
+          <div class="words">
+            <h1 id="title">Formula in. Answer out.</h1>
+            <p>Ferro JS runs the formulas and scripts people type into your app. This is the real engine: give it one.</p>
+          </div>
+          <form class="feed" novalidate>
+            <div class="line">
+              <div class="field wide"><label for="formula">Formula</label><input id="formula" value="qty * price" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
+              <div class="field"><label for="qty">qty</label><input id="qty" type="number" step="any" value="4" /></div>
+              <div class="field"><label for="price">price</label><input id="price" type="number" step="any" value="2.5" /></div>
+              <button class="button" type="submit">Run</button>
+            </div>
+            <div class="tries" role="group" aria-label="Formulas to try">
+              <button type="button" data-try="qty > 3 ? 9 : 12">qty &gt; 3 ? 9 : 12</button>
+              <button type="button" data-try="ROUND(qty * 1.2)">ROUND(qty * 1.2)</button>
+              <button type="button" data-try="fetch(price)">fetch(price)</button>
+              <button type="button" data-try="qty * ">qty *</button>
+            </div>
+            <p class="result" role="status">Loading the engine.</p>
+          </form>
+        </div>
+        <div class="machine" data-at="out">
+          <picture><source media="(max-width: 600px)" srcset="/images/machine-tall.avif" width="999" height="1776" /><img src="/images/machine.avif" width="1664" height="820" alt="A steel machine cut open from side to side. A channel runs through its middle, from a funnel, past a barred gate with a tray below it, between two gears, to an outlet." /></picture>
+          <span class="ingot" aria-hidden="true">10</span>
+          <img class="gear first" src="/images/gear.webp" width="656" height="656" alt="" /><img class="gear second" src="/images/gear.webp" width="656" height="656" alt="" />
+        </div>
+      </section>
+
+      <section class="gate" id="gate" aria-labelledby="gate-title">
+        <picture><source media="(max-width: 820px)" srcset="/images/gate-tall.avif" /><img src="/images/gate.avif" width="1664" height="936" alt="Five hot steel billets lie in a tray in front of a barred gate. None of them went through." loading="lazy" /></picture>
+        <div class="words">
+          <h2 id="gate-title">Nine things stop at the gate</h2>
+          <p>The gate reads every script before an engine does. If it finds one of these, it refuses the script and logs why.</p>
+          <ul class="stopped"><li><code>require(</code></li><li><code>import(</code></li><li><code>fetch(</code></li><li><code>eval(</code></li><li><code>Function(</code></li><li><code>fs.</code></li><li><code>process.env</code></li><li><code>child_process</code></li><li><code>XMLHttpRequest</code></li></ul>
+          <p class="note"><strong>It’s a text search, not a wall.</strong> Clever JavaScript can get round it. The engine that comes with Ferro JS is safe for a better reason: its language has no files, no network and no loops. <a href="docs/guard/">What the gate can’t stop</a></p>
+        </div>
+      </section>
+
+      <section class="engines" id="engines" aria-labelledby="engines-title">
+        <div class="head"><h2 id="engines-title">Change the engine, keep your code</h2><p>One line picks the engine. The gate, the log and every call after it stay the same.</p></div>
+        <div class="bench" data-engine="built-in">
+          <div class="bay"><img src="/images/bay.avif" width="600" height="820" alt="" loading="lazy" /><img class="gear first" src="/images/gear.webp" width="656" height="656" alt="" loading="lazy" /><img class="gear second" src="/images/gear.webp" width="656" height="656" alt="" loading="lazy" /><img class="turbine" src="/images/turbine.avif" width="600" height="820" alt="" loading="lazy" /></div>
+          <div class="side">
+            <fieldset class="pick"><legend>Engine</legend><label><input type="radio" name="engine" value="built-in" checked /><span>Built in</span></label><label><input type="radio" name="engine" value="apple" /><span>Apple’s JavaScript</span></label></fieldset>
+            <pre tabindex="0" aria-label="The line that picks the engine"><code><mark data-line>let engine: FerroExprVm = ferro_expr_vm_new()</mark>
+let guard: GuardedJsRuntime =
+    guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())</code></pre>
+            <table><caption>The same scripts, as each engine answered them</caption><thead><tr><th scope="col">Script</th><th scope="col">Answer</th></tr></thead><tbody></tbody></table>
+            <p class="about" role="status"></p>
+          </div>
+        </div>
+        <p class="more">QuickJS-NG and V8 have connectors in the source that we haven’t run. You can also <a href="docs/own-engine/">connect an engine of your own</a>.</p>
+      </section>
+
+      <section class="steps" id="steps" aria-labelledby="steps-title">
+        <div class="head"><h2 id="steps-title">Work out a price in steps</h2><p>Each step hands its answer to the next. If one fails, the rest don’t run, and you see which one it was.</p></div>
+        <div class="row">
+          <picture><source media="(max-width: 600px)" srcset="/images/cool-tall.avif" /><img src="/images/cool.avif" width="1664" height="936" alt="Four steel billets in a row, cooling from glowing red on the left to clean bright steel on the right." loading="lazy" /></picture>
+          <ol>
+            <li><strong>199</strong><span>The price you start with</span></li>
+            <li><strong>179.1</strong><span>Discount</span><code>val * 0.9</code></li>
+            <li><strong>214.92</strong><span>Tax at 20%</span><code>val * (1 + tax)</code></li>
+            <li><strong>215</strong><span>Round</span><code>ROUND(val)</code></li>
+          </ol>
+        </div>
+        <p class="more alone"><a href="docs/steps/">Build a run of steps</a></p>
+      </section>
+
+      <section class="formulas" id="formulas" data-theme="light" aria-labelledby="formulas-title">
+        <div class="head"><h2 id="formulas-title">What you can write in a formula</h2><p>Spreadsheet habits work here. These answers use <code>qty</code> 4 and <code>price</code> 2.5.</p></div>
+        <dl>
+          <div><dt>Sums</dt><dd><code>(qty + 1) * price</code><b>12.5</b></dd><dd><code>7 % 4</code><b>3</b></dd></div>
+          <div><dt>Choices</dt><dd><code>qty &gt; 3 ? 9 : 12</code><b>9</b></dd><dd><code>IF(qty &gt; 9, 1, 2)</code><b>2</b></dd></div>
+          <div><dt>Totals</dt><dd><code>SUM(4, 5, 6)</code><b>15</b></dd><dd><code>MAX(qty, 8)</code><b>8</b></dd></div>
+          <div><dt>Limits</dt><dd><code>clamp(140, 0, 100)</code><b>100</b></dd><dd><code>ABS(-4)</code><b>4</b></dd></div>
+          <div><dt>Rounding</dt><dd><code>ROUND(4.8)</code><b>5</b></dd><dd><code>10 / 3</code><b>3.33</b></dd></div>
+          <div><dt>Mistakes</dt><dd><code>1 / 0</code><b>E_JS_DIV_ZERO</b></dd><dd><code>qty * cost</code><b>E_JS_REF_ERROR</b></dd></div>
+        </dl>
+        <p class="more alone"><a href="docs/formulas/">Every function and sign</a></p>
+      </section>
+
+      <section class="speed" aria-labelledby="speed-title">
+        <h2 id="speed-title">1,000 rows in a third of a millisecond</h2>
+        <p>That is the built-in engine working out one formula for each row of a table. Apple’s engine needs about 1.6 milliseconds for the same work. We measured both on an Apple M5 Max in January 2027. <a href="docs/speed/">Measure it on yours</a></p>
+      </section>
+
+      <section id="install" class="end" aria-labelledby="install-title">
+        <h2 id="install-title">Add it to a project</h2>
+        <p>Run this beside your <code>package.ferro</code>. You need Ferro 0.5.2. <a href="docs/install/#get-ferro">Get Ferro</a></p>
+        <div class="code line"><pre tabindex="0"><code>mkdir -p src/ferro_js &amp;&amp; curl -fsSL https://github.com/Helms-AI/ferro-js/archive/refs/tags/v0.4.0.tar.gz | tar -xz --strip-components=3 -C src/ferro_js ferro-js-0.4.0/src/js</code></pre><button type="button" data-copy>Copy</button></div>
+        <nav class="next" aria-label="Documentation">
+          <a href="docs/first-formula/"><strong>Your first formula</strong>From an empty folder to an answer.</a>
+          <a href="docs/apple-engine/"><strong>Use Apple’s engine</strong>For scripts that need real JavaScript.</a>
+          <a href="docs/actions/"><strong>Named actions and undo</strong>Keep a value, change it, take it back.</a>
+          <a href="docs/limits/"><strong>Known limits</strong>Read this before you run other people’s code.</a>
+        </nav>
+      </section>
+    </main>
+    <footer><p>Ferro JS is made by Helms AI.</p><p><a href="https://github.com/Helms-AI/ferro-js">Source</a><a href="docs/limits/">Known limits</a><a href="https://ferro.helms.ai">More from Ferro</a></p></footer>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+[
+  { "title": "Start", "pages": ["install", "first-formula", "formulas"] },
+  { "title": "Do more", "pages": ["steps", "actions", "errors", "browser"] },
+  { "title": "Engines", "pages": ["apple-engine", "own-engine", "check-engine", "speed"] },
+  { "title": "Stay safe", "pages": ["guard", "limits"] }
+]
