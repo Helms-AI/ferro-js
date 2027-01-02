@@ -1,10 +1,10 @@
 /// Ferro JS (`@ferro/js-runtime@1`): pluggable, zero-vtable, capability-sandboxed JS engine runtime.
 /// Lives under `src/js/` so consumers reference:
-/// `.Git { url: "github:Helms-AI/ferro-js", tag: "v0.4.0", path: "src/js" }`
+/// `.Git { url: "github:Helms-AI/ferro-js", tag: "v0.5.0", path: "src/js" }`
 /// with zero `examples/` or `tests/` bleed. `src` is omitted so it describes `src/js/` itself.
 Package {
     name: "js"
-    version: "0.4.0"
+    version: "0.5.0"
     caps: []
     deps: []
 }
