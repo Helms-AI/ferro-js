@@ -1,6 +1,6 @@
 namespace jsrt.tests;
 
 test "js_00_version_and_contract_id" {
-    assert ferro_js_version() == "0.4.0"
+    assert ferro_js_version() == "0.5.0"
     assert ferro_js_contract_id() == "@ferro/js-runtime@1"
 }

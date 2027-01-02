@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 - This library is checked, tested and released with `ferro-kit` and the shared pipeline, like every other Ferro repository.
 ## [0.4.0] - 2026-12-30
 ### Added
