@@ -1,0 +1,36 @@
+// The formula box on the front page: the real guard and the real engine, compiled to WebAssembly.
+namespace jsrt;
+
+/// Runs one formula on one row, and returns the answer or the reason as JSON.
+@noinline
+pub fn answer(formula: str, row: str) -> str {
+    let engine: FerroExprVm = ferro_expr_vm_new()
+    let guard: GuardedJsRuntime = guarded_js_runtime_init(mut engine, js_sandbox_policy_strict())
+    let out: JsEvalOutcome = guarded_js_eval_formula(mut guard, mut engine, "page", formula, row)
+    let json: str = ""
+    match out {
+        .Ok { value_json, elapsed_us: _, heap_used_bytes: _ } => {
+            json.push("{\"ok\":true,\"value\":\"")
+            json.push(json_escape_text(value_json))
+        },
+        .Err { code, message, line: _, col } => {
+            json.push("{\"ok\":false,\"col\":")
+            json.push_u64(col.to_u64())
+            json.push(",\"code\":\"")
+            json.push(json_escape_text(code))
+            json.push("\",\"message\":\"")
+            json.push(json_escape_text(message))
+        },
+    }
+    json.push("\"}")
+    json
+}
+
+fn main() {
+    assert answer("qty * price", "{\"qty\":4,\"price\":2.5}").contains("\"value\":\"10\"")
+}
+
+test "answers and reasons" {
+    assert answer("SUM(1, 2, 3)", "{}").contains("\"value\":\"6\"")
+    assert answer("fetch(1)", "{}").contains("E_JS_DENIED_API")
+}
