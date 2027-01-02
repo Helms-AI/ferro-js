@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "profile": "lib",
+  "name": "Ferro JS",
+  "slug": "ferro-js",
+  "version_files": ["src/js/package.ferro", "src/js/version.ferro", "tests/version_tests.ferro"],
+  "pure_ferro": ["src", "tests"],
+  "tests": [
+    ["ferro", "check", "."],
+    ["ferro", "test", "."]
+  ]
+}
