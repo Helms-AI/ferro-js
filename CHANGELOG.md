@@ -5,6 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+- This library is checked, tested and released with `ferro-kit` and the shared pipeline, like every other Ferro repository.
 ## [0.4.0] - 2026-12-30
 ### Added
 - **Zero-Vtable Pluggable JS Engine Contract (`@ferro/js-runtime@1`, `src/js/contract.ferro`):** Strictly typed `JsEngineProvider` trait, `JsEngineCapabilities`, fail-closed `JsSandboxPolicy` (`8 MB` heap, `5 ms` exec, `64 KB` script cap, `allow_eval: false`, `allow_host_bridge: false`), `JsEvalRequest`, and `JsEvalOutcome`.
